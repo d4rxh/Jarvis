@@ -169,7 +169,7 @@ public sealed partial class App
             void Leg(float dx) { float ax = p.X, ay = y + _wheel * 9, bx = p.X + dx, by = y, ex = bx - ax, ey = by - ay, len = MathF.Sqrt(ex * ex + ey * ey); _e.Put(Fx.Line, _e.Shape("line", Unit), Matrix4x4.CreateScale(len, 18, 1) * Matrix4x4.CreateRotationZ(MathF.Atan2(ey, ex)) * Matrix4x4.CreateTranslation(ax, ay, 0), hue.Al(o), new(1, .5f, 0, 0), new(len, 18, 3, 0)); } Leg(-15); Leg(15);
         }
         _e.Put(Fx.Metal, _e.Shape("dart", Dart), Matrix4x4.CreateScale((_press is >= 0 and < .12f ? .88f : 1) * 1.35f * Math.Max(.01f, away)) * Matrix4x4.CreateRotationY(.28f) * Matrix4x4.CreateTranslation(p.X, p.Y, -20), Vector4.Lerp(new(.30f, .66f, 1, 1), new(1, .22f, .20f, 1), red), new(1, 1.1f, .25f, 0));
-        if (away > .5f) { var b = _t.Set("ITACHI", Role.Label, 13, 120, 1); float x = Math.Min(p.X + 30, _w - b.W - 34), y = p.Y + 40 < Bottom ? p.Y + 34 : p.Y - 58; _e.Quad(Fx.Glass, x, y, b.W + 20, 23, Tone.Ice, new(1, 0, .86f, 7), new(b.W + 20, 23, 1, 0)); _e.Quad(Fx.Text, x + 10 - Words.Pad, y + 3 - Words.Pad, b.TexW, b.TexH, Tone.Ice, new(1, .4f, 0, 0), new(b.TexW, b.TexH, 0, 0), tex: b.View, z: -1); }
+        if (away > .5f) { var b = _t.Set("JARVIS", Role.Label, 13, 120, 1); float x = Math.Min(p.X + 30, _w - b.W - 34), y = p.Y + 40 < Bottom ? p.Y + 34 : p.Y - 58; _e.Quad(Fx.Glass, x, y, b.W + 20, 23, Tone.Ice, new(1, 0, .86f, 7), new(b.W + 20, 23, 1, 0)); _e.Quad(Fx.Text, x + 10 - Words.Pad, y + 3 - Words.Pad, b.TexW, b.TexH, Tone.Ice, new(1, .4f, 0, 0), new(b.TexW, b.TexH, 0, 0), tex: b.View, z: -1); }
     }
 
     // ---- what the core reports ----

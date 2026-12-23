@@ -14,7 +14,7 @@ public static class Preview
         if (Arg("--core") is { } kind) return Core(kind, double.Parse(Arg("--ms") ?? "4000"), Arg("--stats"), args.Contains("--mute"), args.Contains("--reduced"));
         var scene = Json.Read<Scene>(File.ReadAllText(Arg("--preview")!)).Checked(Arg("--media") ?? Path.GetTempPath());
         using var gpu = new Gpu(); using var type = new Typeset(gpu.DWrite, Assets.Font);
-        var d = Screen.Primary; var win = new OverlayWindow(gpu, "ITACHI", d.X, d.Y, d.W, d.H, true);
+        var d = Screen.Primary; var win = new OverlayWindow(gpu, "JARVIS", d.X, d.Y, d.W, d.H, true);
         _ = new SceneView(gpu, type, win.Root, d.Scale, d.W / d.Scale, d.H / d.Scale, scene, false);
         win.Show();
         Native.SetTimer(win.Handle, 1, uint.Parse(Arg("--ms") ?? "4000"), 0);
@@ -27,7 +27,7 @@ public static class Preview
     static int Core(string kind, double ms, string? stats, bool mute, bool reduced)
     {
         using var gpu = new Gpu(); using var sounds = new Sounds { Muted = mute }; if (!mute) sounds.Prepare();
-        var d = Screen.Primary; using var win = new OverlayWindow(gpu, "ITACHI", d.X, d.Y, d.W, d.H, true); win.Show();
+        var d = Screen.Primary; using var win = new OverlayWindow(gpu, "JARVIS", d.X, d.Y, d.W, d.H, true); win.Show();
         using var a = new Aperture(gpu, sounds, win.Root, d.Scale, reduced); var c = new System.Numerics.Vector2(d.W / d.Scale / 2, d.H / d.Scale / 2);
         var w = System.Diagnostics.Stopwatch.StartNew(); var log = new List<string>(); a.Reached += n => log.Add($"{n}@{w.ElapsedMilliseconds}"); var deepened = false;
         if (kind == "wake") a.Wake(c, 460, new(c.X, 15)); else if (kind == "deep") a.Deepen(c, 460); else a.Open(c, 460);
@@ -52,7 +52,7 @@ public static class Assets
     static string Find()
     {
         for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent) { var p = Path.Combine(d.FullName, "assets"); if (File.Exists(Path.Combine(p, "fonts", "Anek.ttf"))) return p; }
-        throw new FileNotFoundException("The assets folder is missing next to ITACHI.");
+        throw new FileNotFoundException("The assets folder is missing next to JARVIS.");
     }
 }
 

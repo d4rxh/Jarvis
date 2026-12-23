@@ -25,7 +25,7 @@ public sealed class App : IDisposable
     {
         _type = new(_gpu.DWrite, Assets.Font);
         _still = !Native.SystemParametersInfo(0x1042, 0, out var anim, 0) || anim == 0; // follow Windows' own "animation effects" setting
-        _hub = new(_gpu, "ITACHI hub", -10, -10, 1, 1, true) { OnMessage = Hub };
+        _hub = new(_gpu, "JARVIS hub", -10, -10, 1, 1, true) { OnMessage = Hub };
         Build(); _ = Task.Run(_sounds.Prepare);
         if (!Hot(KeyType, 0x20, "Ctrl+Alt+Space")) Hot(KeyType, 'I', "Ctrl+Alt+I"); // Claude's own quick entry also uses Ctrl+Alt+Space
         Hot(KeyTalk, 'V', "Ctrl+Alt+V"); Hot(KeyDismiss, 'X', "Ctrl+Alt+X");
@@ -40,7 +40,7 @@ public sealed class App : IDisposable
 
     void Build()
     {
-        _screen = Screen.Primary; _canvas = new(_gpu, "ITACHI", _screen.X, _screen.Y, _screen.W, _screen.H, true);
+        _screen = Screen.Primary; _canvas = new(_gpu, "JARVIS", _screen.X, _screen.Y, _screen.W, _screen.H, true);
         _core3 = new(_gpu, _sounds, _canvas.Root, _screen.Scale, _still); _core3.Reached += Reached;
         _ambient = new(_gpu, _screen, _still); _pointer = new(_gpu, _type, _screen, _still); _line = new(_gpu, _type, _screen, _still);
         _line.Sent += t => { _mood = Mood.Thinking; _ambient.Set(Effective()); _ = Ask(t); }; _line.Closed += () => _ambient.Set(Effective());
@@ -155,7 +155,7 @@ public sealed class App : IDisposable
 
     OverlayWindow Press(Hot h)
     {
-        var s = _screen.Scale; var w = new OverlayWindow(_gpu, "ITACHI choice", _screen.X + (int)(h.X * s), _screen.Y + (int)(h.Y * s), (int)(h.W * s), (int)(h.H * s), false);
+        var s = _screen.Scale; var w = new OverlayWindow(_gpu, "JARVIS choice", _screen.X + (int)(h.X * s), _screen.Y + (int)(h.Y * s), (int)(h.W * s), (int)(h.H * s), false);
         // Windows hit-tests what is drawn, so the region carries an all but invisible fill.
         var c = _gpu.Compositor; var fill = c.CreateSpriteVisual(); fill.RelativeSizeAdjustment = System.Numerics.Vector2.One; fill.Brush = c.CreateColorBrush(Windows.UI.Color.FromArgb(2, 255, 255, 255)); w.Root.Children.InsertAtTop(fill);
         var rule = c.CreateSpriteVisual(); rule.Brush = c.CreateColorBrush(Ink.Ui(Ink.Ice)); rule.Size = new(h.W * s * .56f, Math.Max(1, 2 * s)); rule.Offset = new(h.W * s * .22f, 38 * s, 0); rule.Opacity = 0; w.Root.Children.InsertAtTop(rule);

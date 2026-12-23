@@ -1,12 +1,12 @@
 import { readPage } from "./read.js";
-const badge = async (text, title) => { await chrome.action.setBadgeText({ text }); await chrome.action.setTitle({ title }); setTimeout(() => { chrome.action.setBadgeText({ text: "" }); chrome.action.setTitle({ title: "Save this page to ITACHI" }); }, 6000); };
+const badge = async (text, title) => { await chrome.action.setBadgeText({ text }); await chrome.action.setTitle({ title }); setTimeout(() => { chrome.action.setBadgeText({ text: "" }); chrome.action.setTitle({ title: "Save this page to JARVIS" }); }, 6000); };
 
 chrome.action.onClicked.addListener(async tab => {
   try {
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: readPage });
     if (!result?.messages?.[0]?.text) return badge("!", "There was no text to save on this page.");
     const name = result.title.replace(/[^\p{L}\p{N} _-]+/gu, "").trim().slice(0, 60) || "page", url = "data:application/json;base64," + btoa(bytes(JSON.stringify(result)));
-    await chrome.downloads.download({ url, filename: `ITACHI/${name} ${Date.now()}.json`, saveAs: false });
+    await chrome.downloads.download({ url, filename: `JARVIS/${name} ${Date.now()}.json`, saveAs: false });
     badge("✓", result.recognised ? "Saved the conversation." : "Saved the page as plain text.");
   } catch { badge("!", "Chrome doesn't allow reading this page."); }
 });

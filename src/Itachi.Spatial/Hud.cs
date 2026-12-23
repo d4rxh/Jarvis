@@ -62,7 +62,7 @@ public sealed class Cockpit(Engine e, Words w) : Panel(e, w)
     {
         float cx = E.W / 2f, y = -(1 - Mo.Out(q)) * 90; E.World = Matrix4x4.CreateTranslation(-Lean.X * 6, y - Lean.Y * 4, 0); E.Layer(); E.Alpha = q;
         Plate("crown", [V(cx - 214, 0), V(cx + 214, 0), V(cx + 180, 27), V(cx - 180, 27)]); E.Quad(Fx.Glass, cx - 150, 30, 300, 92, Tone.Ice, new(1, 2, Dense, 22), new(300, 92, .8f, 0));
-        var name = T.Set("ITACHI", Role.Title, 16, 300, 1, center: true); E.Quad(Fx.Text, cx - 150 - Words.Pad, 3 - Words.Pad, name.TexW, name.TexH, Tone.Ice, new(1, .3f, 0, 0), new(name.TexW, name.TexH, 0, 0), tex: name.View, z: -3);
+        var name = T.Set("JARVIS", Role.Title, 16, 300, 1, center: true); E.Quad(Fx.Text, cx - 150 - Words.Pad, 3 - Words.Pad, name.TexW, name.TexH, Tone.Ice, new(1, .3f, 0, 0), new(name.TexW, name.TexH, 0, 0), tex: name.View, z: -3);
         Line(cx - 168, 13.5f, cx - 60, 13.5f, 2.4f, pale, .6f, z: -4); Line(cx + 60, 13.5f, cx + 168, 13.5f, 2.4f, pale, .6f, z: -4); Line(cx - 166, 34, cx - 166, 108, 1.6f, c, .2f); Line(cx + 166, 34, cx + 166, 108, 1.6f, c, .2f); Line(cx - 166, 108, cx - 152, 122, 1.6f, c, .2f); Line(cx + 166, 108, cx + 152, 122, 1.6f, c, .2f);
         var n = DateTime.Now; Text(n.ToString("h:mm", CultureInfo.InvariantCulture) + " " + n.ToString("tt", CultureInfo.InvariantCulture), Role.Numeral, 42, cx - 150, 34, 300, Tone.Ice, center: true, lines: 1, hot: 0); Text(n.ToString("dddd, d MMMM", CultureInfo.InvariantCulture), Role.Label, 16, cx - 150, 88, 300, Ink, center: true, lines: 1, hot: 0); E.Alpha = 1; E.World = Matrix4x4.Identity;
     }

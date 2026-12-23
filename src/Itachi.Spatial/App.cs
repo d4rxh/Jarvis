@@ -38,7 +38,7 @@ public sealed partial class App : IDisposable
     {
         var s = Screen.Primary; _w = s.W; _h = s.H; _work = new RECT { Right = _w, Bottom = _h }; SystemParametersInfoW(0x30, 0, ref _work, 0);
         _live = !args.Contains("--alone"); _still = !Native.SystemParametersInfo(0x1042, 0, out var anim, 0) || anim == 0;
-        _hub = new(_gpu, "ITACHI V2 hub", -10, -10, 1, 1, true) { OnMessage = Hub }; _canvas = new(_gpu, "ITACHI V2", s.X, s.Y, _w, _h, true);
+        _hub = new(_gpu, "JARVIS hub", -10, -10, 1, 1, true) { OnMessage = Hub }; _canvas = new(_gpu, "JARVIS", s.X, s.Y, _w, _h, true);
         using var ready = new ManualResetEventSlim();
         _thread = new Thread(() =>
         {
@@ -261,7 +261,7 @@ public sealed partial class App : IDisposable
         Ui(() =>
         {
             if (_touch.TryGetValue(id, out var o)) { o.Move(x, y, w, h); return; }
-            var t = _touch[id] = new OverlayWindow(_gpu, "ITACHI " + id, x, y, w, h, false); var c = _gpu.Compositor; var f = c.CreateSpriteVisual(); f.RelativeSizeAdjustment = Vector2.One; f.Brush = c.CreateColorBrush(Windows.UI.Color.FromArgb(2, 255, 255, 255)); t.Root.Children.InsertAtTop(f);
+            var t = _touch[id] = new OverlayWindow(_gpu, "JARVIS " + id, x, y, w, h, false); var c = _gpu.Compositor; var f = c.CreateSpriteVisual(); f.RelativeSizeAdjustment = Vector2.One; f.Brush = c.CreateColorBrush(Windows.UI.Color.FromArgb(2, 255, 255, 255)); t.Root.Children.InsertAtTop(f);
             POINT grab = default; bool held = false, hover = false;
             t.OnMessage = (m, wp, lp) =>
             {
@@ -324,7 +324,7 @@ public sealed partial class App : IDisposable
     public static int Run(string[] args)
     {
         var orders = args.Where(a => !a.StartsWith('-')).ToArray();
-        if (orders.Length > 0) { if (Mutex.TryOpenExisting(@"Local\" + Control, out var it)) { it.Dispose(); return Tell(orders); } Console.WriteLine("ITACHI isn't running."); return 2; }   // a command never claims the name, or it could keep the program itself from starting
+        if (orders.Length > 0) { if (Mutex.TryOpenExisting(@"Local\" + Control, out var it)) { it.Dispose(); return Tell(orders); } Console.WriteLine("JARVIS isn't running."); return 2; }   // a command never claims the name, or it could keep the program itself from starting
         using var one = new Mutex(true, @"Local\" + Control, out var mine); if (!mine) return Tell(["hud.on"]);
         using var app = new App(args); Program.StayLoaded(); while (Native.GetMessage(out var m, 0, 0, 0) > 0) { Native.TranslateMessage(ref m); Native.DispatchMessage(ref m); } return 0;
     }

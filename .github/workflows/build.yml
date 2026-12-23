@@ -1,7 +1,8 @@
-name: Build
+name: Build & Package JARVIS
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 permissions: { contents: read }
 jobs:
   build:
@@ -10,7 +11,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with: { dotnet-version: 10.0.x }
-      # The tests need a sound device and the voice models, so they run on a real PC; here everything is only built.
-      - name: Build
+      - name: Build all projects
         shell: bash
         run: for p in src/Itachi.Service src/Itachi.Cli src/Itachi.Control src/Itachi.Spatial tests/Itachi.Tests; do dotnet build "$p" -c Release --nologo -v q || exit 1; done
+      - name: Download small voice models (21 MB)
+        shell: bash
+        run: bash scripts/get-models.sh small
+      - name: Package JARVIS-Setup EXE
+        shell: pwsh
+        run: .\scripts\package.ps1
+      - name: Upload JARVIS Setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: JARVIS-Setup-win-x64
+          path: dist/release/JARVIS-Setup-*.exe
+          if-no-files-found: error

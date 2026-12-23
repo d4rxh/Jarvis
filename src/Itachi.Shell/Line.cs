@@ -24,7 +24,7 @@ public sealed class CommandLine : IDisposable
     public CommandLine(Gpu gpu, Typeset type, Screen d, bool still)
     {
         _gpu = gpu; _type = type; _s = d.Scale; _still = still; int w = (int)(W * _s);
-        _win = new(gpu, "ITACHI: type a request", d.X + (d.W - w) / 2, d.Y, w, (int)(H * _s), false, true) { OnMessage = On };
+        _win = new(gpu, "JARVIS: type a request", d.X + (d.W - w) / 2, d.Y, w, (int)(H * _s), false, true) { OnMessage = On };
     }
 
     public void Show(string hint)

@@ -85,8 +85,8 @@ public sealed class Connectors : IDisposable
             var r = k.Db.Query("SELECT * FROM connectors WHERE id=$Id", new { x.Id }, r => (State: r.Str("state"), Detail: r.Str("detail"), Synced: r.TimeN("synced"))).FirstOrDefault();
             return (object)new { x.Id, x.Name, state = r.State, detail = r.Detail, synced = r.Synced, abilities = x.Abilities.Select(a => new { what = a.What, permission = a.Permission }), requestsToday = k.Usage.Requests(x.Id), nextSync = _due.TryGetValue(x.Id, out var d) ? d.Next : (DateTimeOffset?)null };
         }),
-        new { id = "vidiq", name = "vidIQ", state = "unsupported", detail = "Not built. ITACHI has no vidIQ sign-in, so keyword scores and outliers from vidIQ are not available.", synced = (DateTimeOffset?)null, abilities = Array.Empty<object>() },
-        new { id = "youtube-studio", name = "YouTube Studio", state = "limited", detail = "ITACHI reads public counts through the YouTube connection. Revenue and click-through are not read.", synced = (DateTimeOffset?)null, abilities = Array.Empty<object>() },
+        new { id = "vidiq", name = "vidIQ", state = "unsupported", detail = "Not built. JARVIS has no vidIQ sign-in, so keyword scores and outliers from vidIQ are not available.", synced = (DateTimeOffset?)null, abilities = Array.Empty<object>() },
+        new { id = "youtube-studio", name = "YouTube Studio", state = "limited", detail = "JARVIS reads public counts through the YouTube connection. Revenue and click-through are not read.", synced = (DateTimeOffset?)null, abilities = Array.Empty<object>() },
     ];
     public T Get<T>() where T : Connector => All.OfType<T>().First();
     public void Dispose() => _one.Dispose();
@@ -95,7 +95,7 @@ public sealed class Connectors : IDisposable
 /// <summary>Requests to account services. Separate from the web reader: these carry credentials, so they only ever go to fixed hosts.</summary>
 public static class Api
 {
-    static readonly HttpClient Http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25), DefaultRequestHeaders = { { "User-Agent", "ITACHI/0.1 (personal desktop assistant)" } } };
+    static readonly HttpClient Http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25), DefaultRequestHeaders = { { "User-Agent", "JARVIS/0.1 (personal desktop assistant)" } } };
 
     public static async Task<JsonElement> Call(string service, HttpMethod m, string url, string? bearer, object? body, CancellationToken c)
     {

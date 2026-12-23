@@ -45,8 +45,8 @@ public sealed class GoogleAccount(Kernel k, string? test = null)
             var q = m.Success ? m.Groups[1].Value.Split('&').Select(x => x.Split('=', 2)).Where(x => x.Length == 2).GroupBy(x => x[0]).ToDictionary(x => x.Key, x => Uri.UnescapeDataString(x.First()[1])) : [];
             // Anything on this PC can call that address, so only an answer carrying our own random state counts.
             var ok = q.TryGetValue("state", out var got) && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(got), Encoding.UTF8.GetBytes(state));
-            var say = !ok ? "Nothing to see here." : q.ContainsKey("code") ? "ITACHI is connected. You can close this tab." : "Google sign-in was cancelled. You can close this tab.";
-            var body = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=utf-8><title>ITACHI</title><body style=\"background:#0c0e10;color:#dfe5e8;font:18px/1.5 system-ui;margin:18vh auto;max-width:30rem\">{say}");
+            var say = !ok ? "Nothing to see here." : q.ContainsKey("code") ? "JARVIS is connected. You can close this tab." : "Google sign-in was cancelled. You can close this tab.";
+            var body = Encoding.UTF8.GetBytes($"<!doctype html><meta charset=utf-8><title>JARVIS</title><body style=\"background:#0c0e10;color:#dfe5e8;font:18px/1.5 system-ui;margin:18vh auto;max-width:30rem\">{say}");
             await n.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 {(ok ? "200 OK" : "404 Not Found")}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"), t.Token); await n.WriteAsync(body, t.Token); await n.FlushAsync(t.Token);
             if (ok) code = q.GetValueOrDefault("code") ?? throw new Refused("Google sign-in was cancelled.", true);
         }
@@ -131,14 +131,14 @@ public sealed class Drive(Kernel k, GoogleAccount g) : Connector(k), IGivesTools
 public sealed class Sheets(Kernel k, GoogleAccount g) : Connector(k)
 {
     public override string Id => "sheets"; public override string Name => "Google Sheets"; public override TimeSpan Every => TimeSpan.FromHours(1);
-    public override (string, string)[] Abilities => [("keep a sponsorship sheet that ITACHI created; no other sheet is visible to it", "drive.file")];
+    public override (string, string)[] Abilities => [("keep a sponsorship sheet that JARVIS created; no other sheet is visible to it", "drive.file")];
     public override string? Missing() => g.Missing(GoogleAccount.OwnFiles) ?? (K.Settings.Flag("sheets.sponsorships") ? null : "Off. Turn on “sheets.sponsorships” to keep a sponsorship sheet.");
     public override async Task<string> Sync(CancellationToken c)
     {
         var id = K.Settings.Get("sheets.id", "");
         if (id.Length == 0)
         {
-            var made = await g.Call(Id, Name, HttpMethod.Post, "sheets.googleapis.com", "/v4/spreadsheets", new { properties = new { title = "ITACHI sponsorships" }, sheets = new[] { new { properties = new { title = "Sponsorships" } } } }, c);
+            var made = await g.Call(Id, Name, HttpMethod.Post, "sheets.googleapis.com", "/v4/spreadsheets", new { properties = new { title = "JARVIS sponsorships" }, sheets = new[] { new { properties = new { title = "Sponsorships" } } } }, c);
             id = made.Str("spreadsheetId") ?? throw new InvalidDataException("No sheet was created."); K.Settings.Set("sheets.id", id, Origin.Owner);
         }
         var deals = K.Work.Deals(false); var rows = new List<object?[]> { new object?[] { "Brand", "Status", "Confirmed", "Deliverables", "Deadline", "Amount", "Currency", "Updated" } };

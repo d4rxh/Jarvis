@@ -65,7 +65,7 @@ public static class Web
             var s = new System.Net.Sockets.Socket(System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp) { NoDelay = true };
             try { await s.ConnectAsync(ok, ctx.DnsEndPoint.Port, c); return new System.Net.Sockets.NetworkStream(s, true); } catch { s.Dispose(); throw; }
         },
-    }) { Timeout = TimeSpan.FromSeconds(15), DefaultRequestHeaders = { { "User-Agent", "ITACHI/0.1 (personal desktop assistant)" } } };
+    }) { Timeout = TimeSpan.FromSeconds(15), DefaultRequestHeaders = { { "User-Agent", "JARVIS/0.1 (personal desktop assistant)" } } };
 
     public static bool Public(IPAddress a)
     {

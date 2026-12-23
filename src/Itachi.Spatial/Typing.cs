@@ -66,7 +66,7 @@ public sealed partial class App
     void OpenLine(int x, int y)
     {
         if (_lineOpen) return;
-        if (_line == null) { _line = new(_gpu, "ITACHI: type a request", x, y, (int)BarW, 64, false, true) { OnMessage = Typed }; var f = _gpu.Compositor.CreateSpriteVisual(); f.RelativeSizeAdjustment = Vector2.One; f.Brush = _gpu.Compositor.CreateColorBrush(Windows.UI.Color.FromArgb(2, 255, 255, 255)); _line.Root.Children.InsertAtTop(f); } else _line.Move(x, y, (int)BarW, 64);
+        if (_line == null) { _line = new(_gpu, "JARVIS: type a request", x, y, (int)BarW, 64, false, true) { OnMessage = Typed }; var f = _gpu.Compositor.CreateSpriteVisual(); f.RelativeSizeAdjustment = Vector2.One; f.Brush = _gpu.Compositor.CreateColorBrush(Windows.UI.Color.FromArgb(2, 255, 255, 255)); _line.Root.Children.InsertAtTop(f); } else _line.Move(x, y, (int)BarW, 64);
         _text = ""; _at = 0; _hist = _past.Count; _before = Native.GetForegroundWindow(); _line.Show(true);
         if (!Native.SetForegroundWindow(_line.Handle) || Native.GetForegroundWindow() != _line.Handle)
         { var a = Native.GetWindowThreadProcessId(_before, out _); var b = Native.GetWindowThreadProcessId(_line.Handle, out _); Native.AttachThreadInput(a, b, true); Native.SetForegroundWindow(_line.Handle); Native.AttachThreadInput(a, b, false); }

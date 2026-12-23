@@ -10,8 +10,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WarningsAsErrors>nullable</WarningsAsErrors>
     <Version>0.9.0</Version>
-    <Company>PROJECT ITACHI</Company>
-    <Product>ITACHI</Product>
+    <Company>PROJECT JARVIS</Company>
+    <Product>JARVIS</Product>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <TieredPGO>false</TieredPGO>

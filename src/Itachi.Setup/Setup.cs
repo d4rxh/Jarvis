@@ -16,19 +16,19 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("ITACHI Setup")]
-[assembly: AssemblyProduct("ITACHI")]
+[assembly: AssemblyTitle("JARVIS Setup")]
+[assembly: AssemblyProduct("JARVIS")]
 [assembly: AssemblyVersion("0.9.0.0")]
 [assembly: AssemblyFileVersion("0.9.0.0")]
 
 static class Setup
 {
-    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ITACHI"; const string List = "installed.txt";
+    const string Key = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\JARVIS"; const string List = "installed.txt";
     public static string Version { get { return Assembly.GetExecutingAssembly().GetName().Version.ToString(3); } }
     public static string Home { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Itachi"); } }
-    static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "ITACHI.lnk"); } }
-    static string Desk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "ITACHI.lnk"); } }
-    static string Boot { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "ITACHI.lnk"); } }
+    static string Menu { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "JARVIS.lnk"); } }
+    static string Desk { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "JARVIS.lnk"); } }
+    static string Boot { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "JARVIS.lnk"); } }
 
     [DllImport("ntdll.dll")] static extern int RtlGetVersion(ref OS v);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct OS { public int Size, Major, Minor, Build, Platform; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string Pack; }
@@ -50,28 +50,28 @@ static class Setup
                 // A program can't delete itself while it runs, so a copy in the temporary folder does the work.
                 if (here == null)
                 {
-                    here = Path.GetDirectoryName(Application.ExecutablePath); if (!File.Exists(Path.Combine(here, List))) throw new InvalidOperationException("This isn't an installed copy of ITACHI.");
-                    var copy = Path.Combine(Path.GetTempPath(), "ITACHI-Uninstall-" + Guid.NewGuid().ToString("n").Substring(0, 8) + ".exe"); File.Copy(Application.ExecutablePath, copy);
+                    here = Path.GetDirectoryName(Application.ExecutablePath); if (!File.Exists(Path.Combine(here, List))) throw new InvalidOperationException("This isn't an installed copy of JARVIS.");
+                    var copy = Path.Combine(Path.GetTempPath(), "JARVIS-Uninstall-" + Guid.NewGuid().ToString("n").Substring(0, 8) + ".exe"); File.Copy(Application.ExecutablePath, copy);
                     Process.Start(new ProcessStartInfo(copy, "\"/FROM=" + here + "\" " + string.Join(" ", a)) { UseShellExecute = false, WorkingDirectory = Path.GetTempPath() }); return 0; // and this one ends at once, or its own file could not go
                 }
                 if (silent) { Remove(here, a.Contains("/ALL"), plain); return 0; } Application.Run(new Window(true, here)); return 0;
             }
-            if (!Environment.Is64BitOperatingSystem || Build() < 19041) throw new InvalidOperationException("ITACHI needs 64-bit Windows 11, or Windows 10 version 2004 or newer.");
+            if (!Environment.Is64BitOperatingSystem || Build() < 19041) throw new InvalidOperationException("JARVIS needs 64-bit Windows 11, or Windows 10 version 2004 or newer.");
             if (silent) { Install(at ?? Default(), !plain, !plain, false, delegate { }); return 0; } Application.Run(new Window(false, at ?? Default())); return 0;
         }
-        catch (Exception e) { if (silent) { Console.Error.WriteLine(e.Message); File.WriteAllText(Path.Combine(Path.GetTempPath(), "ITACHI-setup-error.txt"), e.ToString()); } else MessageBox.Show(e.Message, "ITACHI", MessageBoxButtons.OK, MessageBoxIcon.Warning); return 1; }
+        catch (Exception e) { if (silent) { Console.Error.WriteLine(e.Message); File.WriteAllText(Path.Combine(Path.GetTempPath(), "JARVIS-setup-error.txt"), e.ToString()); } else MessageBox.Show(e.Message, "JARVIS", MessageBoxButtons.OK, MessageBoxIcon.Warning); return 1; }
     }
 
     public static string Default()
     {
         using (var k = Registry.CurrentUser.OpenSubKey(Key)) { var was = k == null ? null : k.GetValue("InstallLocation") as string; if (!string.IsNullOrEmpty(was) && File.Exists(Path.Combine(was, List))) return was; }
-        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "ITACHI");
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "JARVIS");
     }
     /// <summary>Never mixes itself into a folder that already holds someone else's files.</summary>
     public static string Proper(string dir)
     {
         dir = Path.GetFullPath(dir.Trim()); if (File.Exists(Path.Combine(dir, List)) || !Directory.Exists(dir) || !Directory.EnumerateFileSystemEntries(dir).Any()) return dir;
-        var own = Path.Combine(dir, "ITACHI"); if (File.Exists(Path.Combine(own, List)) || !Directory.Exists(own) || !Directory.EnumerateFileSystemEntries(own).Any()) return own; throw new InvalidOperationException("That folder already has other files in it. Choose an empty one.");
+        var own = Path.Combine(dir, "JARVIS"); if (File.Exists(Path.Combine(own, List)) || !Directory.Exists(own) || !Directory.EnumerateFileSystemEntries(own).Any()) return own; throw new InvalidOperationException("That folder already has other files in it. Choose an empty one.");
     }
 
     /// <summary>Asks a running copy to close, and only then ends what is left of it. Only programs from this very folder are touched.</summary>
@@ -85,7 +85,7 @@ static class Setup
     public static void Install(string dir, bool menu, bool desktop, bool startup, Action<int> step)
     {
         dir = Proper(dir); var need = 0L; using (var s = Payload()) using (var z = new ZipArchive(s)) need = z.Entries.Sum(e => e.Length);
-        var drive = new DriveInfo(Path.GetPathRoot(dir)); if (drive.AvailableFreeSpace < need + 200000000) throw new InvalidOperationException("There isn't enough room on " + drive.Name + " ITACHI needs about " + (need / 1000000 + 200) + " MB.");
+        var drive = new DriveInfo(Path.GetPathRoot(dir)); if (drive.AvailableFreeSpace < need + 200000000) throw new InvalidOperationException("There isn't enough room on " + drive.Name + " JARVIS needs about " + (need / 1000000 + 200) + " MB.");
         var list = Path.Combine(dir, List); var before = File.Exists(list) ? File.ReadAllLines(list) : new string[0]; if (before.Length > 0) Quit(dir); Directory.CreateDirectory(dir); var root = dir.TrimEnd('\\') + "\\"; var now = new List<string>(); var done = 0L;
         // Written before the files, so that even an interrupted installation can be removed completely.
         using (var s = Payload()) using (var z = new ZipArchive(s))
@@ -101,14 +101,14 @@ static class Setup
         if (!menu) return; Link(Menu, exe, ""); if (desktop) Link(Desk, exe, ""); if (startup) Link(Boot, exe, "--quiet-start --rest");
         using (var k = Registry.CurrentUser.CreateSubKey(Key))
         {
-            var un = Path.Combine(dir, "Uninstall.exe"); k.SetValue("DisplayName", "ITACHI"); k.SetValue("DisplayVersion", Version); k.SetValue("DisplayIcon", exe); k.SetValue("InstallLocation", dir); k.SetValue("UninstallString", "\"" + un + "\""); k.SetValue("QuietUninstallString", "\"" + un + "\" /S"); k.SetValue("EstimatedSize", (int)(need / 1024), RegistryValueKind.DWord); k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+            var un = Path.Combine(dir, "Uninstall.exe"); k.SetValue("DisplayName", "JARVIS"); k.SetValue("DisplayVersion", Version); k.SetValue("DisplayIcon", exe); k.SetValue("InstallLocation", dir); k.SetValue("UninstallString", "\"" + un + "\""); k.SetValue("QuietUninstallString", "\"" + un + "\" /S"); k.SetValue("EstimatedSize", (int)(need / 1024), RegistryValueKind.DWord); k.SetValue("NoModify", 1, RegistryValueKind.DWord); k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
     }
 
     static void Link(string at, string exe, string args)
     {
         var t = Type.GetTypeFromProgID("WScript.Shell"); var shell = Activator.CreateInstance(t); var l = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { at }); Action<string, string> set = (n, v) => l.GetType().InvokeMember(n, BindingFlags.SetProperty, null, l, new object[] { v });
-        set("TargetPath", exe); set("Arguments", args); set("WorkingDirectory", Path.GetDirectoryName(exe)); set("Description", "ITACHI"); l.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
+        set("TargetPath", exe); set("Arguments", args); set("WorkingDirectory", Path.GetDirectoryName(exe)); set("Description", "JARVIS"); l.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
     }
     /// <summary>A shortcut is ours only if it leads into this folder.</summary>
     static void Unlink(string at, string dir)
@@ -125,7 +125,7 @@ static class Setup
 
     public static void Remove(string dir, bool all, bool plain)
     {
-        var list = Path.Combine(dir, List); if (!File.Exists(list)) throw new InvalidOperationException("This isn't an installed copy of ITACHI."); var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\"; Quit(dir);
+        var list = Path.Combine(dir, List); if (!File.Exists(list)) throw new InvalidOperationException("This isn't an installed copy of JARVIS."); var root = Path.GetFullPath(dir).TrimEnd('\\') + "\\"; Quit(dir);
         foreach (var f in File.ReadAllLines(list).Where(x => x.Length > 0)) Delete(root, f); foreach (var log in new[] { "app\\spatial.log", "app\\shell.log" }) Delete(root, log); Delete(root, List); if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
         if (!plain) { Unlink(Menu, dir); Unlink(Desk, dir); Unlink(Boot, dir); Registry.CurrentUser.DeleteSubKeyTree(Key, false); }
         if (all && !plain) foreach (var d in new[] { "data", "models" }) { var p = Path.Combine(Home, d); if (Directory.Exists(p)) Directory.Delete(p, true); }
@@ -140,13 +140,13 @@ sealed class Window : Form
 
     public Window(bool remove, string dir)
     {
-        _remove = remove; _at = dir; Text = remove ? "Remove ITACHI" : "ITACHI Setup"; AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(600, remove ? 300 : 430); BackColor = Ground; ForeColor = Ice; Font = new Font("Segoe UI", 10.5f); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-        Say("ITACHI", 40, 26, 24, Ice); Say(remove ? "Remove it from this PC?" : "Version " + Setup.Version + ". A personal assistant for Windows.", 42, 78, 10.5f, Mist);
+        _remove = remove; _at = dir; Text = remove ? "Remove JARVIS" : "JARVIS Setup"; AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(600, remove ? 300 : 430); BackColor = Ground; ForeColor = Ice; Font = new Font("Segoe UI", 10.5f); FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Say("JARVIS", 40, 26, 24, Ice); Say(remove ? "Remove it from this PC?" : "Version " + Setup.Version + ". A personal assistant for Windows.", 42, 78, 10.5f, Mist);
         if (!remove)
         {
             Say("Install in", 42, 124, 10.5f, Mist); _dir = new TextBox { Text = dir, Left = 44, Top = 152, Width = 410, BackColor = Color.FromArgb(22, 28, 36), ForeColor = Ice, BorderStyle = BorderStyle.FixedSingle, AccessibleName = "Install in" }; Controls.Add(_dir);
-            var other = Press("Change", 466, 148, 92, false); other.Click += delegate { using (var d = new FolderBrowserDialog { Description = "Where should ITACHI be installed?" }) if (d.ShowDialog(this) == DialogResult.OK) try { _dir.Text = Setup.Proper(d.SelectedPath); } catch (Exception e) { _say.Text = e.Message; } };
-            _a = Tick("Shortcut on the desktop", 198, true); _b = Tick("Start with Windows", 230, false); _c = Tick("Open ITACHI when this is done", 262, true);
+            var other = Press("Change", 466, 148, 92, false); other.Click += delegate { using (var d = new FolderBrowserDialog { Description = "Where should JARVIS be installed?" }) if (d.ShowDialog(this) == DialogResult.OK) try { _dir.Text = Setup.Proper(d.SelectedPath); } catch (Exception e) { _say.Text = e.Message; } };
+            _a = Tick("Shortcut on the desktop", 198, true); _b = Tick("Start with Windows", 230, false); _c = Tick("Open JARVIS when this is done", 262, true);
         }
         else { _a = Tick("Also delete my memory, saved keys and downloaded models", 124, false); }
         _bar = new Panel { Left = 44, Top = ClientSize.Height - 122, Width = 512, Height = 4, BackColor = Color.FromArgb(30, 38, 48), Visible = false }; _fill = new Panel { Left = 0, Top = 0, Width = 0, Height = 4, BackColor = Blue }; _bar.Controls.Add(_fill); Controls.Add(_bar);
@@ -162,11 +162,11 @@ sealed class Window : Form
         if (_done) { Close(); return; } _busy = true; foreach (Control c in Controls) if (c is Button || c is CheckBox || c is TextBox) c.Enabled = false; _bar.Visible = !_remove; _say.ForeColor = Mist; _say.Text = _remove ? "Removing." : "Installing."; Exception bad = null;
         try
         {
-            if (_remove) { var all = _a.Checked; await Task.Run(() => Setup.Remove(_at, all, false)); _say.Text = all ? "ITACHI and its data are gone." : "ITACHI is removed. Your data is still in " + Setup.Home; }
+            if (_remove) { var all = _a.Checked; await Task.Run(() => Setup.Remove(_at, all, false)); _say.Text = all ? "JARVIS and its data are gone." : "JARVIS is removed. Your data is still in " + Setup.Home; }
             else
             {
                 _at = Setup.Proper(_dir.Text); _dir.Text = _at; bool desk = _a.Checked, boot = _b.Checked; var last = -1; Action<int> step = n => { if (n == last) return; last = n; BeginInvoke((Action)(() => _fill.Width = _bar.Width * n / 100)); };
-                await Task.Run(() => Setup.Install(_at, true, desk, boot, step)); _say.Text = "ITACHI is installed. Find it in the Start menu."; if (_c.Checked) Process.Start(new ProcessStartInfo(Path.Combine(_at, "app", "ItachiSpatial.exe")) { UseShellExecute = false, WorkingDirectory = Path.Combine(_at, "app") });
+                await Task.Run(() => Setup.Install(_at, true, desk, boot, step)); _say.Text = "JARVIS is installed. Find it in the Start menu."; if (_c.Checked) Process.Start(new ProcessStartInfo(Path.Combine(_at, "app", "ItachiSpatial.exe")) { UseShellExecute = false, WorkingDirectory = Path.Combine(_at, "app") });
             }
             _done = true; _go.Text = "Close";
         }

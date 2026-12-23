@@ -16,7 +16,7 @@ public static class Cue
 public static class Assets
 {
     public static string Root { get; } = Find();
-    static string Find() { for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent) { var p = Path.Combine(d.FullName, "assets"); if (File.Exists(Path.Combine(p, "cues.json"))) return p; } throw new FileNotFoundException("The assets folder is missing next to ITACHI."); }
+    static string Find() { for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent) { var p = Path.Combine(d.FullName, "assets"); if (File.Exists(Path.Combine(p, "cues.json"))) return p; } throw new FileNotFoundException("The assets folder is missing next to JARVIS."); }
 }
 
 public static class Mo

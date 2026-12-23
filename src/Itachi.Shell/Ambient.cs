@@ -23,7 +23,7 @@ public sealed class Ambient : IDisposable
     {
         _gpu = gpu; _s = d.Scale; _still = still; var c = gpu.Compositor;
         int w = (int)(W * _s), h = (int)(H * _s);
-        _win = new(gpu, "ITACHI line", d.X + (d.W - w) / 2, d.Y, w, h, true);
+        _win = new(gpu, "JARVIS line", d.X + (d.W - w) / 2, d.Y, w, h, true);
         _ease = c.CreateCubicBezierEasingFunction(new(.16f, 1), new(.3f, 1));
         _ink = c.CreateColorBrush(Ink.Ui(Ink.Ice));
         // A soft shadow keeps the line visible on a white page without adding a shape.
