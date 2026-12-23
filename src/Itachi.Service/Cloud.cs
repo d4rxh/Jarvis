@@ -18,6 +18,7 @@ public sealed record Provider(string Id, string Name, string Base, string KeyPag
         new("anthropic", "Anthropic (Claude)", "https://api.anthropic.com/v1", "https://platform.claude.com/settings/keys", "Paid by use, on your own account. A Claude subscription doesn't include it."),
         new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/settings/keys", "One key for many models. Models ending in “:free” cost nothing; the rest are paid."),
         new("groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys", "Very fast. Has a free tier with limits."),
+        new("nvidia", "NVIDIA NIM", "https://integrate.api.nvidia.com/v1", "https://build.nvidia.com/settings/api-keys", "Free credits on NVIDIA NIM. OpenAI-compatible models (Llama, Nemotron, DeepSeek, Qwen)."),
         new("custom", "Another address", "", "", "Any service that speaks the OpenAI format, such as Ollama or LM Studio on this PC."),
     ];
     public static Provider? Of(string? id) => All.FirstOrDefault(p => p.Id == id);
@@ -84,7 +85,7 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
     static string Explain(Provider p, int code, string body)
     {
         var said = ""; try { var e = JsonDocument.Parse(body).RootElement; if (e.ValueKind == JsonValueKind.Array && e.GetArrayLength() > 0) e = e[0]; if (e.TryGetProperty("error", out var x)) said = (x.ValueKind == JsonValueKind.String ? x.GetString() : x.Str("message")) ?? ""; } catch (JsonException) { }
-        said = Regex.Replace(Regex.Replace(said, @"\s+", " "), @"\b(sk|gsk|AIza)[\w\-*.]{4,}", "…").Trim(); if (said.Length > 160) said = said[..160] + "…";
+        said = Regex.Replace(Regex.Replace(said, @"\s+", " "), @"\b(sk|gsk|nvapi|AIza)[\w\-*.]{4,}", "…").Trim(); if (said.Length > 160) said = said[..160] + "…";
         var key = code is 401 or 403 || code == 400 && said.Contains("API key", StringComparison.OrdinalIgnoreCase);
         return key ? $"{p.Name} refused the key. Check that you copied all of it." : code switch { 402 => $"{p.Name} says there is no credit left on your account.", 404 => $"{p.Name} doesn't know that model. Choose another one.", 429 => $"{p.Name} says its limit is reached for now. {said}".Trim(), >= 500 => $"{p.Name} has a problem of its own right now ({code}).", >= 300 and < 400 => $"{p.Name} sent me to another address, which I don't follow.", _ => $"{p.Name} answered {code}. {said}".Trim() };
     }
@@ -112,7 +113,7 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
         if (provider == "openrouter") of = [.. of.Where(m => m.TryGetProperty("supported_parameters", out var s) && s.ValueKind == JsonValueKind.Array && s.EnumerateArray().Any(x => x.ToString() == "tools"))]; // without tools it can't act
         var ids = of.Select(m => m.Str("id")!).Select(i => i.StartsWith("models/") ? i[7..] : i).Where(i => provider == "custom" || !Regex.IsMatch(i, "embed|whisper|tts|audio|image|imagen|veo|lyria|dall-e|moderation|realtime|transcri|-live|guard|sora|babbage|davinci|-search|computer-use|robotics|aqa", RegexOptions.IgnoreCase)).Distinct().ToList();
         string? First(string like) => ids.FirstOrDefault(i => Regex.IsMatch(i, like, RegexOptions.IgnoreCase));
-        return (ids, provider switch { "gemini" => First("^gemini-flash-latest$") ?? First("flash"), "openai" => First(@"^gpt-[\d.]+-mini$") ?? First(@"^gpt-\d"), "anthropic" => First("sonnet") ?? First("claude"), "openrouter" => First(":free$"), "groq" => First("gpt-oss-120b") ?? First("llama.*70b"), _ => null } ?? ids.FirstOrDefault());
+        return (ids, provider switch { "gemini" => First("^gemini-flash-latest$") ?? First("flash"), "openai" => First(@"^gpt-[\d.]+-mini$") ?? First(@"^gpt-\d"), "anthropic" => First("sonnet") ?? First("claude"), "openrouter" => First(":free$"), "groq" => First("gpt-oss-120b") ?? First("llama.*70b"), "nvidia" => First("llama-3\\.3-70b-instruct") ?? First("llama.*70b") ?? First("nemotron") ?? First("qwen"), _ => null } ?? ids.FirstOrDefault());
     }
 
     /// <summary>One real question to the chosen model, with a tool, because a model that can't use tools can't do anything here.</summary>

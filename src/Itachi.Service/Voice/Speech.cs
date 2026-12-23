@@ -189,6 +189,109 @@ public sealed class LocalVoice(Settings settings) : ITalk, IDisposable
     public void Dispose() => _t?.Dispose();
 }
 
+/// <summary>Microsoft Edge neural TTS via the edge-tts CLI and ffmpeg. Free, natural voices including British English and Hindi.</summary>
+public sealed class EdgeVoice(Settings settings) : ITalk
+{
+    public string Id => "edge";
+    static string? FindOnPath(string name)
+    {
+        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var d in dirs)
+        {
+            var full = Path.Combine(d, name);
+            if (File.Exists(full)) return full;
+        }
+        return null;
+    }
+    static string? EdgeExe => FindOnPath("edge-tts.exe") ?? FindOnPath("edge-tts");
+    static string? PythonExe => FindOnPath("python.exe") ?? FindOnPath("py.exe") ?? FindOnPath("python");
+    static string? FfmpegExe => FindOnPath("ffmpeg.exe") ?? FindOnPath("ffmpeg");
+    public bool Available => FfmpegExe != null && (EdgeExe != null || PythonExe != null);
+
+    string VoiceFor(string lang) => lang == "hi"
+        ? settings.Get("voice.edge.hi", "hi-IN-MadhurNeural")
+        : settings.Get("voice.edge.en", "en-GB-RyanNeural");
+
+    string RateArg()
+    {
+        var speed = Math.Clamp(settings.Number("voice.speed", 1.0), 0.5, 2.0);
+        var pct = (int)Math.Round((speed - 1.0) * 100);
+        return pct >= 0 ? $"+{pct}%" : $"{pct}%";
+    }
+
+    public async IAsyncEnumerable<float[]> Speak(string text, string lang, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken c)
+    {
+        var ffmpeg = FfmpegExe;
+        if (ffmpeg == null) yield break;
+        var clean = Regex.Replace(text, @"\s+", " ").Trim();
+        if (clean.Length == 0) yield break;
+
+        var id = Guid.NewGuid().ToString("n");
+        var mp3 = Path.Combine(Path.GetTempPath(), $"jarvis-tts-{id}.mp3");
+        var pcm = Path.Combine(Path.GetTempPath(), $"jarvis-tts-{id}.raw");
+        try
+        {
+            var edge = EdgeExe;
+            var py = PythonExe;
+            if (edge == null && py == null) yield break;
+
+            var ttsInfo = new ProcessStartInfo(edge ?? py!)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+            };
+            if (edge == null) { ttsInfo.ArgumentList.Add("-m"); ttsInfo.ArgumentList.Add("edge_tts"); }
+            ttsInfo.ArgumentList.Add("--voice"); ttsInfo.ArgumentList.Add(VoiceFor(lang));
+            ttsInfo.ArgumentList.Add($"--rate={RateArg()}");
+            ttsInfo.ArgumentList.Add("--text"); ttsInfo.ArgumentList.Add(clean);
+            ttsInfo.ArgumentList.Add("--write-media"); ttsInfo.ArgumentList.Add(mp3);
+
+            using (var p = Process.Start(ttsInfo) ?? throw new InvalidOperationException("Could not start edge-tts."))
+            {
+                using var reg = c.Register(() => { try { if (!p.HasExited) p.Kill(); } catch (InvalidOperationException) { } });
+                await p.WaitForExitAsync(c);
+                if (p.ExitCode != 0 || !File.Exists(mp3) || new FileInfo(mp3).Length == 0)
+                    throw new InvalidOperationException("edge-tts failed to synthesize speech.");
+            }
+
+            var ffInfo = new ProcessStartInfo(ffmpeg)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true,
+            };
+            ffInfo.ArgumentList.Add("-y");
+            ffInfo.ArgumentList.Add("-loglevel"); ffInfo.ArgumentList.Add("error");
+            ffInfo.ArgumentList.Add("-i"); ffInfo.ArgumentList.Add(mp3);
+            ffInfo.ArgumentList.Add("-f"); ffInfo.ArgumentList.Add("f32le");
+            ffInfo.ArgumentList.Add("-ac"); ffInfo.ArgumentList.Add("1");
+            ffInfo.ArgumentList.Add("-ar"); ffInfo.ArgumentList.Add(Speaker.Rate.ToString());
+            ffInfo.ArgumentList.Add(pcm);
+
+            using (var ff = Process.Start(ffInfo) ?? throw new InvalidOperationException("Could not start ffmpeg."))
+            {
+                using var reg = c.Register(() => { try { if (!ff.HasExited) ff.Kill(); } catch (InvalidOperationException) { } });
+                await ff.WaitForExitAsync(c);
+                if (ff.ExitCode != 0 || !File.Exists(pcm))
+                    throw new InvalidOperationException("ffmpeg failed to decode edge-tts audio.");
+            }
+
+            var raw = await File.ReadAllBytesAsync(pcm, c);
+            var samples = new float[raw.Length / 4];
+            Buffer.BlockCopy(raw, 0, samples, 0, samples.Length * 4);
+            if (samples.Length > 0) yield return samples;
+        }
+        finally
+        {
+            try { if (File.Exists(mp3)) File.Delete(mp3); } catch (IOException) { }
+            try { if (File.Exists(pcm)) File.Delete(pcm); } catch (IOException) { }
+        }
+    }
+}
+
 /// <summary>Windows' built-in speech. Only for emergencies, and always announced as a fallback.</summary>
 public sealed class WindowsVoice : ITalk
 {
