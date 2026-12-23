@@ -136,7 +136,9 @@ public sealed partial class Cortex(IEnumerable<IMind> minds, Settings settings, 
                         var said = msg.Str("content") ?? ""; if (Leak().IsMatch(said) && leaks++ < 2) { Log.Info("a tool call came out as text; asked again"); msgs.Add(new JsonObject { ["role"] = "user", ["content"] = "[Check, not from the owner] That tool call was written as text, so it did not run. Make it as a real tool call, or answer in plain words." }); continue; }
                         return new(Leak().Replace(said, "").Trim(), steps, w.Elapsed.TotalMilliseconds, m.Id, deep, tainted);
                     }
-                    msgs.Add(new JsonObject { ["role"] = "assistant", ["content"] = msg.Str("content") ?? "", ["tool_calls"] = JsonNode.Parse(calls.GetRawText()) });
+                    var assistantMsg = new JsonObject { ["role"] = "assistant", ["tool_calls"] = JsonNode.Parse(calls.GetRawText()) };
+                    if (msg.Str("content") is { Length: > 0 } assistantText) assistantMsg["content"] = assistantText;
+                    msgs.Add(assistantMsg);
                     foreach (var call in calls.EnumerateArray())
                     {
                         var f = call.GetProperty("function"); var name = f.Str("name") ?? ""; var raw = f.Str("arguments") ?? "{}"; steps++; string result;

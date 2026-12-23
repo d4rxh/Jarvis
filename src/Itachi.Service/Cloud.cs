@@ -29,7 +29,7 @@ public sealed record Provider(string Id, string Name, string Base, string KeyPag
 /// <summary>The online AI the owner chose, used only with their key and only while they allow cloud thinking.</summary>
 public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) : IMind
 {
-    readonly HttpClient _http = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromMinutes(2) }; DateTime _rest; readonly HashSet<string> _without = [];
+    readonly HttpClient _http = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(40) }; DateTime _rest; readonly HashSet<string> _without = [];
     public Provider Chosen => Provider.Of(settings.Get("cloud.provider", "gemini")) ?? Provider.All[0];
     public string Id => Chosen.Id;
     string Base(Provider p) => (p.Id == "custom" ? settings.Get("cloud.url", "") : p.Base).TrimEnd('/');
@@ -62,11 +62,16 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
         for (int i = 0; ; i++)
         {
             bool Has(string o) { lock (_without) return !_without.Contains($"{p.Id}/{model}/{o}"); }
-            var msgs = (JsonArray)messages.DeepClone(); var body = new JsonObject { ["model"] = model, ["messages"] = msgs, [Has("max_tokens") && p.Id != "openai" ? "max_tokens" : "max_completion_tokens"] = maxTokens + (deep ? 6000 : 1500) };
-            if (p.Id != "anthropic" && Has("reasoning_effort")) body["reasoning_effort"] = deep ? "high" : "low"; if (tools is { Count: > 0 }) body["tools"] = tools.DeepClone(); if (must && Has("tool_choice")) body["tool_choice"] = "required";
+            var msgs = (JsonArray)messages.DeepClone();
+            var useMaxTokens = p.Id == "nvidia" || (Has("max_tokens") && p.Id != "openai");
+            var body = new JsonObject { ["model"] = model, ["messages"] = msgs, [useMaxTokens ? "max_tokens" : "max_completion_tokens"] = maxTokens + (deep ? 4096 : 1200) };
+            // NVIDIA NIM and many OpenAI-compatible hosts reject reasoning_effort on standard chat models.
+            if (p.Id is not ("anthropic" or "nvidia") && Has("reasoning_effort")) body["reasoning_effort"] = deep ? "high" : "low";
+            if (tools is { Count: > 0 } && Has("tools")) body["tools"] = tools.DeepClone();
+            if (must && tools is { Count: > 0 } && Has("tools") && Has("tool_choice")) body["tool_choice"] = "required";
             if (schema != null)
             {
-                if (p.Id != "anthropic" && Has("response_format")) body["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "answer", ["schema"] = schema.DeepClone() } };
+                if (p.Id is not ("anthropic" or "nvidia") && Has("response_format")) body["response_format"] = new JsonObject { ["type"] = "json_schema", ["json_schema"] = new JsonObject { ["name"] = "answer", ["schema"] = schema.DeepClone() } };
                 else msgs[0]!["content"] = msgs[0]!["content"]!.GetValue<string>() + "\n\nAnswer only with one JSON object that fits this schema, and nothing else:\n" + schema.ToJsonString();
             }
             using var q = Ask(p, HttpMethod.Post, "/chat/completions"); q.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"); using var r = await _http.SendAsync(q, c);
@@ -75,9 +80,21 @@ public sealed class CloudMind(Settings settings, Secrets secrets, Usage usage) :
                 var d = await r.Content.ReadFromJsonAsync<JsonElement>(c); if (!d.TryGetProperty("choices", out var ch) || ch.ValueKind != JsonValueKind.Array || ch.GetArrayLength() == 0) throw new HttpRequestException($"{p.Name} sent no answer."); var u = d.TryGetProperty("usage", out var x) ? x : default;
                 usage.Add(p.Id, (long)(u.Num("prompt_tokens") ?? 0), (long)(u.Num("completion_tokens") ?? 0)); return d;
             }
-            var why = await r.Content.ReadAsStringAsync(c); var refused = (int)r.StatusCode is 400 or 422 && i < 4 ? new[] { "reasoning_effort", "response_format", "tool_choice", "max_tokens" }.FirstOrDefault(o => body.ContainsKey(o) && (why.Contains(o) || o == "response_format" && why.Contains("schema"))) : null;
+            var why = await r.Content.ReadAsStringAsync(c);
+            var low = why.ToLowerInvariant();
+            string? refused = null;
+            if ((int)r.StatusCode is 400 or 422 && i < 5)
+            {
+                refused = new[] { "reasoning_effort", "response_format", "tool_choice", "max_tokens", "max_completion_tokens", "tools" }
+                    .FirstOrDefault(o => body.ContainsKey(o) && (low.Contains(o) || (o == "response_format" && low.Contains("schema")) || (o == "tools" && (low.Contains("tool") || low.Contains("function")))));
+                if (refused == null && (low.Contains("extra") || low.Contains("unknown") || low.Contains("unsupported") || low.Contains("unrecognized")))
+                {
+                    refused = new[] { "reasoning_effort", "tool_choice", "response_format", "max_completion_tokens" }.FirstOrDefault(body.ContainsKey);
+                }
+            }
             if (refused != null) { lock (_without) _without.Add($"{p.Id}/{model}/{refused}"); continue; }
-            if ((int)r.StatusCode is 429 or >= 500) _rest = DateTime.UtcNow.AddMinutes(2); throw new HttpRequestException(Explain(p, (int)r.StatusCode, why));
+            if ((int)r.StatusCode is 429 or >= 500) _rest = DateTime.UtcNow.AddMinutes(1);
+            throw new HttpRequestException(Explain(p, (int)r.StatusCode, why));
         }
     }
 

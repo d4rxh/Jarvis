@@ -34,8 +34,8 @@ public sealed class Ears : IDisposable
         if (denoise) { var d = new OnlineSpeechDenoiserConfig(); d.Model.Gtcrn.Model = Where.Audio("gtcrn_simple.onnx"); d.Model.NumThreads = 1; _clean = new(d); }
     }
 
-    /// <summary>How readily the name is heard: more boost or a lower threshold wakes more easily, and more often by mistake. Set from the bench in tests/Itachi.VoiceLab.</summary>
-    public static float Boost = 2.0f, Sure = .10f;
+    /// <summary>How readily the name is heard: higher threshold avoids random false wakes from TV, fans, noise and self-echo.</summary>
+    public static float Boost = 1.6f, Sure = .28f;
 
     public void EnableWake(bool on)
     {
@@ -49,10 +49,9 @@ public sealed class Ears : IDisposable
     static string Names()
     {
         var known = File.ReadLines(Where.Kws("tokens.txt")).Select(l => l.Split(' ')[0]).ToHashSet();
-        // Taken from what this model really hears across 15 voices, not from how the name is spelled.
-        string[] say = ["▁IT A CH I", "▁IT ▁A R CH I", "▁IT ▁A R CH I E", "▁IT ▁A R CH Y", "▁IT ' S ▁A R CH I", "▁IT AL CH I", "▁IT ▁TA CH I", "▁IT ▁TA UGH T CH Y", "▁IT ▁TA UGH T ▁YOU", "▁IT AL TI", "▁IT ▁A R G Y", "▁IT ▁TA UN CH Y", "▁IT ▁A CH I", "▁AT TA CH I", "▁AT TA CH Y", "▁AT TA CH E", "▁HE Y ▁AT TA CH I", "▁HE Y ▁IT ▁A R CH I", "▁E T A CH I", "▁IT ▁DA R K I",
-            "▁JA V AS", "▁JA R VI S", "▁JA R V IS", "▁JA R V I S", "▁JA V AS T", "▁JA D A VI CE", "▁JE DI VI S", "▁JE T ▁OF ▁HIS", "▁JU D A VI CE", "▁HE Y ▁JA V AS", "▁HE Y ▁JA R VI S", "▁PA Y ▁JA V AS", "▁PA Y ▁JA R VI S"];
-        return string.Join('\n', say.Where(s => s.Split(' ').All(known.Contains)).Select(s => s + (s.Contains("▁J") ? " @JARVIS" : " @ITACHI")));
+        // Clean wake spellings focused on "Jarvis" / "Hey Jarvis" (removed noisy phrases that triggered on normal speech).
+        string[] say = ["▁JA R VI S", "▁JA R V IS", "▁JA R V I S", "▁HE Y ▁JA R VI S", "▁JA V AS", "▁HE Y ▁JA V AS"];
+        return string.Join('\n', say.Where(s => s.Split(' ').All(known.Contains)).Select(s => s + " @JARVIS"));
     }
 
     public void Hear(float[] frame)
@@ -132,7 +131,7 @@ public sealed class Whisper(Settings settings) : IDisposable
     {
         t = Regex.Replace(t, @"\[[^\]]*\]|\([^)]*\)|♪", "").ReplaceLineEndings(" "); t = Regex.Replace(t, @"\s+", " ").Trim(); if (Regex.IsMatch(t, @"^(thank you( for watching| very much)?|thanks for watching|bye|you|\.+|please subscribe.*|subtitles by.*|धन्यवाद|सब्सक्राइब.*)[.! ।]*$", RegexOptions.IgnoreCase)) return "";
         t = Regex.Replace(t, @"\b(j[ae]r?[vw][iae]s|jarviz|jarvish)\b|जार?्?विस|जार्विस|जारविस|जाविस", "Jarvis", RegexOptions.IgnoreCase);
-        return Regex.Replace(t, @"\b(it+[aā]+[ck]?h?[iey]+|etachi|hitachi|a?tachi|ittaki|itatchi)\b|इटाची|इताची|इट्टाची|ईटाची", "ITACHI", RegexOptions.IgnoreCase);
+        return t;
     }
     public void Trim(TimeSpan idle) { if (Running && Environment.TickCount64 - _used > idle.TotalMilliseconds) Stop(); }
     public void Stop() { var p = _p; _p = null; if (p is { HasExited: false }) { p.Kill(); p.WaitForExit(3000); } p?.Dispose(); }
@@ -233,8 +232,11 @@ public sealed class EdgeVoice(Settings settings) : ITalk
     {
         var ffmpeg = FfmpegExe;
         if (ffmpeg == null) yield break;
-        var clean = Regex.Replace(text, @"\s+", " ").Trim();
+        var clean = Regex.Replace(text, @"https?://\S+", "link");
+        clean = Regex.Replace(clean, @"[*_`#~>|]+", " ");
+        clean = Regex.Replace(clean, @"\s+", " ").Trim();
         if (clean.Length == 0) yield break;
+        if (clean.Length > 600) clean = clean[..600];
 
         var id = Guid.NewGuid().ToString("n");
         var mp3 = Path.Combine(Path.GetTempPath(), $"jarvis-tts-{id}.mp3");
@@ -245,6 +247,9 @@ public sealed class EdgeVoice(Settings settings) : ITalk
             var py = PythonExe;
             if (edge == null && py == null) yield break;
 
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(c);
+            timeout.CancelAfter(TimeSpan.FromSeconds(18));
+
             var ttsInfo = new ProcessStartInfo(edge ?? py!)
             {
                 UseShellExecute = false,
@@ -253,17 +258,25 @@ public sealed class EdgeVoice(Settings settings) : ITalk
                 RedirectStandardOutput = true,
             };
             if (edge == null) { ttsInfo.ArgumentList.Add("-m"); ttsInfo.ArgumentList.Add("edge_tts"); }
-            ttsInfo.ArgumentList.Add("--voice"); ttsInfo.ArgumentList.Add(VoiceFor(lang));
+            ttsInfo.ArgumentList.Add($"--voice={VoiceFor(lang)}");
             ttsInfo.ArgumentList.Add($"--rate={RateArg()}");
-            ttsInfo.ArgumentList.Add("--text"); ttsInfo.ArgumentList.Add(clean);
-            ttsInfo.ArgumentList.Add("--write-media"); ttsInfo.ArgumentList.Add(mp3);
+            ttsInfo.ArgumentList.Add($"--text={clean}");
+            ttsInfo.ArgumentList.Add($"--write-media={mp3}");
 
             using (var p = Process.Start(ttsInfo) ?? throw new InvalidOperationException("Could not start edge-tts."))
             {
-                using var reg = c.Register(() => { try { if (!p.HasExited) p.Kill(); } catch (InvalidOperationException) { } });
-                await p.WaitForExitAsync(c);
+                using var reg = timeout.Token.Register(() => { try { if (!p.HasExited) p.Kill(true); } catch (InvalidOperationException) { } });
+                // Drain stdout and stderr concurrently to prevent Windows pipe buffer deadlocks.
+                var errTask = p.StandardError.ReadToEndAsync(timeout.Token);
+                var outTask = p.StandardOutput.ReadToEndAsync(timeout.Token);
+                await p.WaitForExitAsync(timeout.Token);
+                var err = (await errTask).Trim();
+                _ = await outTask;
                 if (p.ExitCode != 0 || !File.Exists(mp3) || new FileInfo(mp3).Length == 0)
+                {
+                    Log.Info($"edge-tts exit {p.ExitCode}: {(err.Length > 240 ? err[..240] : err)}");
                     throw new InvalidOperationException("edge-tts failed to synthesize speech.");
+                }
             }
 
             var ffInfo = new ProcessStartInfo(ffmpeg)
@@ -283,10 +296,17 @@ public sealed class EdgeVoice(Settings settings) : ITalk
 
             using (var ff = Process.Start(ffInfo) ?? throw new InvalidOperationException("Could not start ffmpeg."))
             {
-                using var reg = c.Register(() => { try { if (!ff.HasExited) ff.Kill(); } catch (InvalidOperationException) { } });
-                await ff.WaitForExitAsync(c);
+                using var reg = timeout.Token.Register(() => { try { if (!ff.HasExited) ff.Kill(true); } catch (InvalidOperationException) { } });
+                var errTask = ff.StandardError.ReadToEndAsync(timeout.Token);
+                var outTask = ff.StandardOutput.ReadToEndAsync(timeout.Token);
+                await ff.WaitForExitAsync(timeout.Token);
+                var err = (await errTask).Trim();
+                _ = await outTask;
                 if (ff.ExitCode != 0 || !File.Exists(pcm))
+                {
+                    Log.Info($"ffmpeg exit {ff.ExitCode}: {(err.Length > 240 ? err[..240] : err)}");
                     throw new InvalidOperationException("ffmpeg failed to decode edge-tts audio.");
+                }
             }
 
             var raw = await File.ReadAllBytesAsync(pcm, c);

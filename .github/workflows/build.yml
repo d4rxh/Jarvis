@@ -58,10 +58,10 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist\release\JARVIS-Setup-*.exe | Select-Object -First 1).FullName
-          $tag = "v0.9.0"
+          $tag = "v0.9.1"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --title "JARVIS $tag" --notes "Self-contained Windows 10/11 installer with built-in Edge TTS (British Jarvis & Hindi neural voices), ffmpeg, and NVIDIA NIM AI support."
+            gh release create $tag $exe --title "JARVIS $tag" --notes "Bugfix release: fixed self-echo repeat loops, noisy wake-word false triggers, edge-tts/ffmpeg pipe deadlocks & leading-dash text bug, NVIDIA NIM API compatibility (no reasoning_effort, max_tokens + tool_calls fix), and missing-Whisper loop."
           }
