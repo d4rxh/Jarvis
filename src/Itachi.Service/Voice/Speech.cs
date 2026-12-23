@@ -193,8 +193,18 @@ public sealed class LocalVoice(Settings settings) : ITalk, IDisposable
 public sealed class EdgeVoice(Settings settings) : ITalk
 {
     public string Id => "edge";
-    static string? FindOnPath(string name)
+    static string? FindBundledOrPath(string name)
     {
+        var baseDir = AppContext.BaseDirectory;
+        foreach (var candidate in new[]
+        {
+            Path.GetFullPath(Path.Combine(baseDir, "..", "tools", name)),
+            Path.Combine(baseDir, "tools", name),
+            Path.Combine(baseDir, name),
+        })
+        {
+            if (File.Exists(candidate)) return candidate;
+        }
         var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         foreach (var d in dirs)
         {
@@ -203,9 +213,9 @@ public sealed class EdgeVoice(Settings settings) : ITalk
         }
         return null;
     }
-    static string? EdgeExe => FindOnPath("edge-tts.exe") ?? FindOnPath("edge-tts");
-    static string? PythonExe => FindOnPath("python.exe") ?? FindOnPath("py.exe") ?? FindOnPath("python");
-    static string? FfmpegExe => FindOnPath("ffmpeg.exe") ?? FindOnPath("ffmpeg");
+    static string? EdgeExe => FindBundledOrPath("edge-tts.exe") ?? FindBundledOrPath("edge-tts");
+    static string? PythonExe => FindBundledOrPath("python.exe") ?? FindBundledOrPath("py.exe") ?? FindBundledOrPath("python");
+    static string? FfmpegExe => FindBundledOrPath("ffmpeg.exe") ?? FindBundledOrPath("ffmpeg");
     public bool Available => FfmpegExe != null && (EdgeExe != null || PythonExe != null);
 
     string VoiceFor(string lang) => lang == "hi"

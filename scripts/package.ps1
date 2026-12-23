@@ -12,6 +12,7 @@ $small = Join-Path $root 'models\audio'; $kws = 'sherpa-onnx-kws-zipformer-gigas
 Copy-Item (Join-Path $small 'silero_vad.onnx'), (Join-Path $small 'gtcrn_simple.onnx') (Join-Path $stage 'models\audio'); New-Item -ItemType Directory (Join-Path $stage "models\audio\$kws") | Out-Null
 $speech = Get-Content (Join-Path $root 'src\Itachi.Service\Voice\Speech.cs') -Raw; foreach ($f in ([regex]::Matches($speech, 'Where\.Kws\("([^"]+)"\)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)) { Copy-Item (Join-Path $small "$kws\$f") (Join-Path $stage "models\audio\$kws") }
 foreach ($f in 'INTEGRATIONS.md', 'SECURITY.md', 'THIRD_PARTY_LICENSES.md') { Copy-Item (Join-Path $root "docs\$f") (Join-Path $stage 'docs') }; Copy-Item (Join-Path $root 'LICENSE'), (Join-Path $root 'NOTICE.md') $stage; Copy-Item -Recurse (Join-Path $root 'extension'), (Join-Path $root 'cloud') $stage
+$tools = Join-Path $root 'tools'; if (Test-Path $tools) { New-Item -ItemType Directory -Force (Join-Path $stage 'tools') | Out-Null; Copy-Item (Join-Path $tools '*') (Join-Path $stage 'tools') -Recurse -Force }
 
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'; $src = Join-Path $root 'src\Itachi.Setup\Setup.cs'; $icon = Join-Path $root 'assets\itachi.ico'; $manifest = Join-Path $root 'src\Itachi.Setup\app.manifest'
 $refs = '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll', '/r:System.Windows.Forms.dll', '/r:System.Drawing.dll', '/r:System.Core.dll'
