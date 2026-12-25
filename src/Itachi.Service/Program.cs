@@ -30,6 +30,7 @@ public sealed class Host : IDisposable
     public Host(Kernel kernel)
     {
         k = kernel; k.Local.Suspend(null);
+        if (k.Settings.Get("autonomy") == null) k.Settings.Set("autonomy", "autonomous", Origin.Owner);
         k.On("hello", Hello); k.On("awake", _ => { Greet(); return Done; });
         k.On("ask", async a => await k.Assistant.Ask(a.Str("text") ?? throw new ArgumentException("Say what you need."), a.Str("via") ?? "typed", a.Bool("speak") != false));
         k.On("listen", async _ => { if (k.Voice == null) { k.Show(new("notice", [new Notice("Voice isn't running. Type with Ctrl+Alt+Space, or Ctrl+Alt+I if that one is taken.", "quiet")], null, 5)); return null; } await k.Voice.Listen(); return null; });

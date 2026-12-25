@@ -63,17 +63,16 @@ public sealed class Conversation : IVoice, IDisposable
         foreach (var f in _frames.GetConsumingEnumerable())
             try
             {
-                // Prevent self-echo feedback loops: ignore mic audio while JARVIS is speaking or during echo cooldown.
-                var selfSpeaking = State == Talk.Speaking || _out.Playing || DateTime.UtcNow < _muteMicUntil;
-                if (selfSpeaking && !k.Settings.Flag("voice.headphones"))
-                {
-                    _ears?.Reset();
-                    _past.Clear();
-                    continue;
-                }
                 var rms = 0f; foreach (var x in f) rms += x * x; rms = MathF.Sqrt(rms / f.Length); Level(rms, false);
                 if (State == Talk.Speaking) _echo = Math.Max(_echo * .995f, _out.Level * .5f);
                 _past.Enqueue(f); while (_past.Count > 1.6 * Mic.Rate / Mic.Frame) _past.Dequeue();
+                // Prevent self-echo feedback loops while still listening for “Jarvis” wake-word barge-in!
+                var selfSpeaking = State == Talk.Speaking || _out.Playing || DateTime.UtcNow < _muteMicUntil;
+                if (selfSpeaking && !k.Settings.Flag("voice.headphones"))
+                {
+                    _ears?.HearWake(f);
+                    continue;
+                }
                 _ears?.EnableWake(_wake); _ears?.Hear(f);
                 if (_live is { Open: true } l && State is not (Talk.Off or Talk.Waiting)) { var held = Interlocked.Exchange(ref _held, null) ?? []; if (held.Count == 0 || held[^1] != f) held.Add(f); foreach (var x in held) _ = l.Hear(x).ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted); }
                 else if (_held is { } h && (h.Count == 0 || h[^1] != f)) { h.Add(f); if (h.Count > 15 * Mic.Rate / Mic.Frame) h.RemoveAt(0); }
@@ -86,10 +85,14 @@ public sealed class Conversation : IVoice, IDisposable
 
     void Woke()
     {
-        // Never wake up while speaking, thinking, listening, or during the post-speech echo cooldown.
-        if (State is Talk.Listening or Talk.Thinking or Talk.Speaking || _out.Playing || DateTime.UtcNow < _muteMicUntil || !_wake) return;
+        // Wake from idle, or immediately interrupt when JARVIS is speaking, thinking, or touring an explanation!
+        if (!_wake) return;
+        if (State == Talk.Listening && !_named && _open && !_out.Playing) return;
         if (k.Attention.Mode(k.Presence).Mode is (Quiet.Meeting or Quiet.Recording or Quiet.Privacy) and var quiet) { Log.Info($"heard the name, but {quiet} mode is on"); return; }
-        Log.Info("heard the name"); _held = [.. _past]; _wokenNow = _named = true; _wokeAt = DateTime.UtcNow; _open = true; Set(Talk.Listening); _until = DateTime.UtcNow.AddSeconds(Math.Max(8, k.Settings.Number("voice.followup", 8))); Task.Run(Listen);
+        if ((State == Talk.Speaking || _out.Playing) && _lastReply.Contains("jarvis", StringComparison.OrdinalIgnoreCase) && DateTime.UtcNow - _lastReplyAt < TimeSpan.FromSeconds(2)) return;
+        Log.Info("heard the name" + (State is Talk.Speaking or Talk.Thinking ? " (interrupting)" : ""));
+        Hush(); _turn.Cancel(); _busy = false; _muteMicUntil = DateTime.MinValue; _ears?.Reset();
+        _held = [.. _past]; _wokenNow = _named = true; _wokeAt = DateTime.UtcNow; _open = true; Set(Talk.Listening); _until = DateTime.UtcNow.AddSeconds(Math.Max(10, k.Settings.Number("voice.followup", 10))); Task.Run(Listen);
     }
     void Began()
     {
@@ -278,7 +281,7 @@ public sealed class Conversation : IVoice, IDisposable
     async Task Answer(string text, string lang, Stopwatch? since)
     {
         await _mouth.WaitAsync(); var c = _say = new(); var started = false; if (State is Talk.Off or Talk.Waiting) _open = false; if (since != null && State == Talk.Listening) Set(Talk.Thinking);
-        _lastReply = text; _lastReplyAt = DateTime.UtcNow;
+        _lastReply = text; _lastReplyAt = DateTime.UtcNow; _ears?.Reset(); _past.Clear();
         try
         {
             var preferEdge = k.Settings.Get("voice.provider", "edge") != "local";
@@ -298,11 +301,12 @@ public sealed class Conversation : IVoice, IDisposable
         catch (OperationCanceledException) { _out.Cut(); }
         finally
         {
+            var interrupted = c.IsCancellationRequested;
             _lastReplyAt = DateTime.UtcNow;
-            // Cooldown after speaking finishes so trailing room echo never re-triggers wake word or VAD.
-            _muteMicUntil = DateTime.UtcNow.AddMilliseconds(1000);
             _ears?.Reset();
             _past.Clear();
+            // Do not mute the mic if the owner intentionally interrupted speech with "Jarvis"!
+            if (!interrupted) _muteMicUntil = DateTime.UtcNow.AddMilliseconds(1000);
             _mouth.Release();
             if (State == Talk.Speaking && _busy) Set(Talk.Thinking);
             else if (State == Talk.Speaking) Set(_open && _mic.Running && DateTime.UtcNow < _until.AddSeconds(30) ? Talk.Listening : Talk.Off);

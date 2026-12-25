@@ -69,6 +69,14 @@ public sealed class Ears : IDisposable
         if (_from >= 0 && (!now && _quiet >= _pause * Mic.Rate || _past.Count - _from > Mic.Rate * 28)) { var s = Cut(); _from = -1; _quiet = 0; _past.Clear(); Finished?.Invoke(s); }
         if (_from < 0 && _past.Count > Mic.Rate * 2) _past.RemoveRange(0, _past.Count - Mic.Rate); _was = now;
     }
+    /// <summary>Runs ONLY the wake-word spotter while JARVIS is speaking, so saying “Jarvis” interrupts cleanly without feeding speaker audio into VAD/ASR.</summary>
+    public void HearWake(float[] frame)
+    {
+        if (!Wake || _spot == null || _wake == null) return;
+        if (_clean != null) { _keep.AddRange(_clean.Run(frame, Mic.Rate).Samples ?? []); if (_keep.Count < Mic.Frame) return; frame = [.. _keep.Take(Mic.Frame)]; _keep.RemoveRange(0, Mic.Frame); }
+        _wake.AcceptWaveform(Mic.Rate, frame);
+        while (_spot.IsReady(_wake)) { _spot.Decode(_wake); if (_spot.GetResult(_wake).Keyword.Length > 0) { _spot.Reset(_wake); Woken?.Invoke(); } }
+    }
     float[] Cut() => [.. _past.Skip(_from).SkipLast(Math.Max(0, _quiet - Mic.Rate * 15 / 100))];
     public void Reset() { _vad.Reset(); _hot = _quiet = 0; _was = false; _from = -1; _keep.Clear(); _past.Clear(); }
     public bool Hearing => _was;

@@ -40,7 +40,7 @@ jobs:
         shell: bash
         run: |
           for p in src/Itachi.Service src/Itachi.Cli src/Itachi.Control src/Itachi.Spatial tests/Itachi.Tests; do dotnet build "$p" -c Release --nologo -v q || exit 1; done
-          dotnet test tests/Itachi.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~CommandTests"
+          dotnet test tests/Itachi.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~CommandTests|FullyQualifiedName~CoreTests|FullyQualifiedName~SightTests|FullyQualifiedName~ServiceTests"
       - name: Download small voice models (21 MB)
         shell: bash
         run: bash scripts/get-models.sh small
@@ -53,17 +53,17 @@ jobs:
           name: JARVIS-Setup-win-x64
           path: dist/release/JARVIS-Setup-*.exe
           if-no-files-found: error
-      - name: Publish GitHub Release v0.9.2
+      - name: Publish GitHub Release v0.9.3
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist\release\JARVIS-Setup-*.exe | Select-Object -First 1).FullName
-          $tag = "v0.9.2"
+          $tag = "v0.9.3"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --title "JARVIS $tag" --notes "Fixed Settings reopening (Dock button, Start Menu shortcut, window restore & focus, 'jarvis settings' intent, PasswordBox focus save), NVIDIA NIM key save ('ai.nvidia' allowlist), and 'Jarvis'/'Hey Jarvis' wake-word detection + spoken 'Yes?' acknowledgment + Groq/OpenAI Whisper cloud STT support."
+            gh release create $tag $exe --title "JARVIS $tag" --notes "v0.9.3: Added live web_search tool, full Autonomous desktop/VS Code/browser permissions + clipboard multi-line code typing + press_keys + file_write, YouTube/browser timeline seek ('15min timeline pe jao'), and instant mid-speech 'Jarvis' wake-word interrupt/barge-in."
           }

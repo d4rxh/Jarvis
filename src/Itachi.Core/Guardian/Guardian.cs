@@ -85,11 +85,12 @@ public sealed class GuardianService(Db db, EventLog events, Settings settings, I
         if (cap.Risk == Risk.Irreversible) return new(Verdict.Ask, "This can't be undone, so it needs your approval every time.");
         if (cap.Confirm) return new(Verdict.Ask, "This interrupts everything you have open, so I always check first.");
         // Set by code that compared the request with the owner's own words, never by a model. It covers one ordinary press, not anything weighty.
-        if (r.Named && cap.Id is ("input.act" or "window.close" or "tab.close") && r.Origin == Origin.Model && Mode != Autonomy.Observer) return new(Verdict.Allow, "You asked for this in your own words.");
+        if (r.Named && cap.Id is ("input.act" or "window.close" or "tab.close" or "files.write") && r.Origin == Origin.Model && Mode != Autonomy.Observer) return new(Verdict.Allow, "You asked for this in your own words.");
         // Once outside content has shaped the plan, standing permission isn't enough.
         if (r.Tainted && cap.Risk == Risk.Consequential) return new(Verdict.Ask, "This follows from something I read, so please check it first.");
         if (Mode == Autonomy.Observer && r.Origin != Origin.Owner) return new(Verdict.Ask, "I'm in observer mode.");
         if (cap.Risk == Risk.Reversible) return r.Origin == Origin.Owner || Mode != Autonomy.Observer ? new(Verdict.Allow, "Routine and reversible.") : new(Verdict.Ask, "I'm in observer mode.");
+        if (Mode == Autonomy.Autonomous && cap.Risk == Risk.Consequential && !cap.Confirm) return new(Verdict.Allow, "Autonomous mode is on.");
         if (grant == "always" && Mode != Autonomy.Observer) return new(Verdict.Allow, "You gave standing permission for this.");
         // A direct command from the owner is the approval for that one step.
         if (r.Origin == Origin.Owner) return new(Verdict.Allow, "You asked for this directly.");

@@ -37,6 +37,7 @@ public sealed partial class Assistant
             case "media.pause": { var play = i["play"] != null && i["hold"] == null; return await Act("media.pause", new { play }, play ? "Resume playback" : "Pause playback", text, x => HandsService.Media(play, x), g, undo: () => HandsService.Media(!play), c: c); }
             case "media.skip":
             {
+                if (i["to"] is { } raw && ParseTimestamp(raw) is { } target) { return await Act("media.pause", new { seekTo = target }, $"Jump to {raw}", text, x => HandsService.SeekTo(target, x), g, c: c); }
                 if (i["n"] is { } n) { var s = (Spans.Number(n) ?? 10) * Spans.Seconds(i["unit"] ?? "seconds") * (i["back"] != null ? -1 : 1); return await Act("media.pause", new { seek = s }, $"Move {s:0} seconds", text, x => HandsService.Seek(s, x), g, undo: () => HandsService.Seek(-s), c: c); }
                 var next = i["next"] != null; return await Act("media.pause", new { next }, next ? "Next track" : "Previous track", text, x => HandsService.Skip(next, x), g, undo: () => HandsService.Skip(!next), c: c);
             }
@@ -112,6 +113,25 @@ public sealed partial class Assistant
     }
 
     // ---------------------------------------------------------------- videos
+
+    internal static double? ParseTimestamp(string raw)
+    {
+        var s = raw.Trim().ToLowerInvariant();
+        if (Regex.Match(s, @"^(?:(?<h>\d{1,2}):)?(?<m>\d{1,2}):(?<sec>\d{2})$") is { Success: true } tc)
+        {
+            var h = tc.Groups["h"].Success ? double.Parse(tc.Groups["h"].Value, CultureInfo.InvariantCulture) : 0;
+            var m = double.Parse(tc.Groups["m"].Value, CultureInfo.InvariantCulture);
+            var sec = double.Parse(tc.Groups["sec"].Value, CultureInfo.InvariantCulture);
+            return h * 3600 + m * 60 + sec;
+        }
+        if (Spans.Find(s) is { } span) return span.Span.TotalSeconds;
+        if (Regex.Match(s, @"^(?<v>\d+(?:\.\d+)?)\s*(?<u >h|hr|hrs|hour|hours|m|min|mins|minute|minutes|s|sec|secs|second|seconds|घंटे|मिनट|सेकंड)?$".Replace(" ", "")) is { Success: true } um && double.TryParse(um.Groups["v"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var val))
+        {
+            var u = um.Groups["u"].Value;
+            return u.StartsWith('h') || u.StartsWith("घ") ? val * 3600 : u.StartsWith('s') || u.StartsWith("स") ? val : val * 60;
+        }
+        return null;
+    }
 
     async Task<Reply> Video(Intent i, string text, string g, CancellationToken c)
     {

@@ -79,4 +79,13 @@ public class CommandTests
     [Theory]
     [InlineData("Jarvis", true)] [InlineData("Hey Jarvis, what is the time", true)] [InlineData("OK Jarvis", true)] [InlineData("Javis", true)] [InlineData("Jarvish", true)] [InlineData("जर्विस", true)] [InlineData("जार्विस", true)] [InlineData("what is the weather today", false)] [InlineData("open chrome please", false)]
     public void Wake_word_verification_accepts_jarvis_variants_and_rejects_noise(string heard, bool want) => Assert.Equal(want, Itachi.Voice.Conversation.Called(heard));
+
+    [Theory]
+    [InlineData("15min timeline pe jao", "15min")] [InlineData("15 min timeline pe jao", "15 min")] [InlineData("go to 15:00", "15:00")] [InlineData("jump to 15 minutes", "15 minutes")] [InlineData("seek to 1:30 in the video", "1:30")]
+    public void Media_timeline_seek_to_is_understood(string said, string wantTo)
+    {
+        var i = Router.Read(said);
+        Assert.Equal("media.skip", i?.Name);
+        Assert.Equal(wantTo, i!["to"]);
+    }
 }

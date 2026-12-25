@@ -150,25 +150,39 @@ public sealed partial class HandsService(IPointer? pointer = null)
         try
         {
             var h = window != 0 ? window : Win.GetForegroundWindow(); Guard(h); IUIAutomationElement? el = null; var search = false;
+            text = text.Replace("\r\n", "\n");
             if (window != 0 && !await Desk.Focus(h, c)) return new(false, "I couldn't bring that window to the front.");
             if (field != null) { var (t, _) = await Find(field, h, true, false, c); if (t?.Element == null && await Task.Run(() => Scan(h, "", true, out _, true), c) is { Count: 1 } only) t = only[0]; if (t?.Element == null) return new(false, $"I can't see a field called “{field}”."); if (pointer != null) await Task.Delay(pointer.Move(t.Cx, t.Cy) + 40, c); t.Element!.SetFocus(); await Task.Delay(80, c); search = Regex.IsMatch(t.Name, @"search|find|खोज|ढूँढ", RegexOptions.IgnoreCase); }
             try { el = Uia.Auto.GetFocusedElement(); } catch (COMException) { }
-            if (el == null) return new(false, "Nothing is ready to receive text.");
-            if (el.CurrentIsPassword != 0) return new(false, "That's a password field. Please type it yourself.");
-            if (el.GetCurrentPattern(UIA_PatternIds.UIA_ValuePatternId) is IUIAutomationValuePattern { CurrentIsReadOnly: not 0 }) return new(false, "That field is read-only.");
-            var was = Value(el); var last = Win.LastInput();
+            // Electron/Monaco editors (like VS Code) may not expose a focused UIA edit control even when focused; allow typing into foreground window unless field was explicitly requested.
+            if (el == null && (field != null || Win.GetForegroundWindow() != h)) return new(false, "Nothing is ready to receive text.");
+            if (el != null && el.CurrentIsPassword != 0) return new(false, "That's a password field. Please type it yourself.");
+            if (el != null && el.GetCurrentPattern(UIA_PatternIds.UIA_ValuePatternId) is IUIAutomationValuePattern { CurrentIsReadOnly: not 0 }) return new(false, "That field is read-only.");
+            var was = el != null ? Value(el) : null;
             // What an earlier search left behind would spoil this one.
             if (search && !string.IsNullOrWhiteSpace(was)) { Win.SendInput(4, [Vk(0x11, false), Vk(0x41, false), Vk(0x41, true), Vk(0x11, true)], Marshal.SizeOf<Win.INPUT>()); await Task.Delay(60, c); }
-            foreach (var part in text.Chunk(24))
+            // Use clipboard paste for multi-line or longer code/text so editors like VS Code don't mangle indentation or auto-close braces mid-typing.
+            if ((text.Contains('\n') || text.Length > 35) && Win.SetClipboardText(text))
             {
-                c.ThrowIfCancellationRequested();
                 if (Win.GetForegroundWindow() != h) return new(false, "The window changed while I was typing, so I stopped.");
-                var keys = new List<Win.INPUT>(); foreach (var ch in part) if (ch == '\n') { keys.Add(Vk(0x0D, false)); keys.Add(Vk(0x0D, true)); } else if (ch >= ' ') { keys.Add(Uni(ch, false)); keys.Add(Uni(ch, true)); }
-                if (Win.SendInput((uint)keys.Count, [.. keys], Marshal.SizeOf<Win.INPUT>()) != keys.Count) return new(false, "Windows blocked the keystrokes.");
-                await Task.Delay(18, c);
+                await Task.Delay(40, c);
+                var paste = new[] { Vk(0x11, false), Vk(0x56, false), Vk(0x56, true), Vk(0x11, true) };
+                if (Win.SendInput((uint)paste.Length, paste, Marshal.SizeOf<Win.INPUT>()) != paste.Length) return new(false, "Windows blocked pasting.");
             }
-            await Task.Delay(140, c); pointer?.Clear(); var now = Value(el); var ok = now != null && now != was && Match.Norm(now).Contains(Match.Norm(text.Length > 200 ? text[..200] : text));
-            return new(true, ok ? "Typed." : "Typed, but I couldn't read the field back to check.", ok, new { characters = text.Length });
+            else
+            {
+                foreach (var part in text.Chunk(24))
+                {
+                    c.ThrowIfCancellationRequested();
+                    if (Win.GetForegroundWindow() != h) return new(false, "The window changed while I was typing, so I stopped.");
+                    var keys = new List<Win.INPUT>(); foreach (var ch in part) if (ch == '\n') { keys.Add(Vk(0x0D, false)); keys.Add(Vk(0x0D, true)); } else if (ch >= ' ') { keys.Add(Uni(ch, false)); keys.Add(Uni(ch, true)); }
+                    if (Win.SendInput((uint)keys.Count, [.. keys], Marshal.SizeOf<Win.INPUT>()) != keys.Count) return new(false, "Windows blocked the keystrokes.");
+                    await Task.Delay(18, c);
+                }
+            }
+            await Task.Delay(140, c); pointer?.Clear(); var now = el != null ? Value(el) : null;
+            var ok = now == null ? Win.GetForegroundWindow() == h : now != was && Match.Norm(now).Contains(Match.Norm(text.Length > 200 ? text[..200] : text));
+            return new(true, ok ? $"Typed {text.Length} characters into {Desk.Name(Desk.Of(h))}." : "Typed, but I couldn't read the field back to check.", ok, new { characters = text.Length });
         }
         finally { One.Release(); }
     }

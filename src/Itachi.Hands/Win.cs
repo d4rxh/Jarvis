@@ -57,6 +57,41 @@ static class Win
     [DllImport("kernel32.dll", SetLastError = true)] static extern nint OpenProcess(uint a, bool i, uint pid);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(nint h);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(nint h, int f, StringBuilder s, ref int n);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(nint hWndNewOwner);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool CloseClipboard();
+    [DllImport("user32.dll", SetLastError = true)] static extern bool EmptyClipboard();
+    [DllImport("user32.dll", SetLastError = true)] static extern nint SetClipboardData(uint uFormat, nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern nint GlobalAlloc(uint uFlags, nuint dwBytes);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern nint GlobalLock(nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GlobalUnlock(nint hMem);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern nint GlobalFree(nint hMem);
+
+    public static bool SetClipboardText(string text)
+    {
+        var done = false;
+        var t = new Thread(() =>
+        {
+            for (int attempt = 0; attempt < 5 && !done; attempt++)
+            {
+                if (!OpenClipboard(0)) { Thread.Sleep(20); continue; }
+                nint hMem = 0;
+                try
+                {
+                    EmptyClipboard();
+                    var bytes = Encoding.Unicode.GetBytes(text + "\0");
+                    hMem = GlobalAlloc(0x0002, (nuint)bytes.Length);
+                    if (hMem == 0) break;
+                    var ptr = GlobalLock(hMem);
+                    if (ptr == 0) break;
+                    try { Marshal.Copy(bytes, 0, ptr, bytes.Length); } finally { GlobalUnlock(hMem); }
+                    if (SetClipboardData(13 /* CF_UNICODETEXT */, hMem) != 0) { hMem = 0; done = true; }
+                }
+                finally { if (hMem != 0) GlobalFree(hMem); CloseClipboard(); }
+            }
+        });
+        t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join(1500);
+        return done;
+    }
     /// <summary>Works for elevated processes too, where Process.MainModule throws.</summary>
     public static string? PathOf(uint pid)
     {

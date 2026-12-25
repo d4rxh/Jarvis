@@ -39,6 +39,27 @@ public static class Feeds
         var d = Json.Read<JsonElement>(await Web.Text($"https://api.github.com/search/repositories?q={Uri.EscapeDataString(q + extra)}&sort=stars&order=desc&per_page=12", 2_000_000, c));
         return [.. d.GetProperty("items").EnumerateArray().Select(r => new Repo(r.Str("full_name")!, r.Str("html_url")!, (long)(r.Num("stargazers_count") ?? 0), DateTimeOffset.Parse(r.Str("pushed_at")!, CultureInfo.InvariantCulture), r.Str("description")))];
     }
+
+    public static async Task<List<Item>> SearchWeb(string q, CancellationToken c)
+    {
+        var html = await Web.Text($"https://html.duckduckgo.com/html/?q={Uri.EscapeDataString(q)}", 2_500_000, c);
+        static string Clean(string s) => Regex.Replace(System.Net.WebUtility.HtmlDecode(Regex.Replace(s, @"<[^>]+>", " ")), @"\s+", " ").Trim();
+        var links = Regex.Matches(html, @"<a[^>]+class=""[^""]*result__a[^""]*""[^>]+href=""([^""]+)""[^>]*>(.*?)</a>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        var snips = Regex.Matches(html, @"<[^>]+class=""[^""]*result__snippet[^""]*""[^>]*>(.*?)</(?:a|div|span)>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        var list = new List<Item>();
+        for (int i = 0; i < links.Count && list.Count < 6; i++)
+        {
+            var rawUrl = System.Net.WebUtility.HtmlDecode(links[i].Groups[1].Value);
+            var url = rawUrl;
+            if (Regex.Match(rawUrl, @"[?&]uddg=([^&]+)") is { Success: true } um) url = Uri.UnescapeDataString(um.Groups[1].Value);
+            if (!url.StartsWith("http", StringComparison.OrdinalIgnoreCase)) url = "https:" + url.TrimStart('/');
+            if (!Uri.TryCreate(url, UriKind.Absolute, out _)) continue;
+            var title = Clean(links[i].Groups[2].Value);
+            var snippet = i < snips.Count ? Clean(snips[i].Groups[1].Value) : "";
+            if (title.Length > 0) list.Add(new(title, url, new Uri(url).Host.Replace("www.", ""), DateTimeOffset.UtcNow, 0, snippet));
+        }
+        return list;
+    }
 }
 
 /// <summary>
