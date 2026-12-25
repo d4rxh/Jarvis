@@ -69,7 +69,7 @@ static class Kit
     static System.Windows.Controls.Control Box(string name, string now, Func<string, Task> set, double width, bool secret = false)
     {
         void Style(System.Windows.Controls.Control c) { c.Template = Under; c.Foreground = Ice; c.Background = Brushes.Transparent; c.FontSize = 16; c.Width = width; c.HorizontalAlignment = HorizontalAlignment.Right; c.FontFamily = Anek; AutomationProperties.SetName(c, name); }
-        if (secret) { var p = new PasswordBox { CaretBrush = Signal }; Style(p); async Task Go() { if (p.Password.Length == 0) return; var v = p.Password; p.Clear(); await set(v); } p.KeyDown += async (_, e) => { if (e.Key == Key.Enter) try { await Go(); } catch (Exception x) { Say?.Invoke(x.Message); } }; return p; }
+        if (secret) { var p = new PasswordBox { CaretBrush = Signal }; Style(p); var saving = false; async Task Go() { if (saving || p.Password.Length == 0) return; saving = true; var v = p.Password; p.Clear(); try { await set(v); } catch (Exception x) { Say?.Invoke(x.Message); } finally { saving = false; } } p.KeyDown += (_, e) => { if (e.Key == Key.Enter) _ = Go(); }; p.LostKeyboardFocus += (_, _) => _ = Go(); return p; }
         var t = new TextBox { Text = now, CaretBrush = Signal, TextAlignment = TextAlignment.Right }; Style(t); var was = now; async void Save() { if (t.Text.Trim() == was) return; try { await set(t.Text.Trim()); was = t.Text.Trim(); Say?.Invoke("Saved."); } catch (Exception x) { Say?.Invoke(x.Message); } } t.LostKeyboardFocus += (_, _) => Save(); t.KeyDown += (_, e) => { if (e.Key == Key.Enter) Save(); }; return t;
     }
 

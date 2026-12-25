@@ -85,7 +85,7 @@ public static class Router
     const string N = @"\d+|five|ten|fifteen|twenty|thirty|das|paanch|bees|दस|पांच|पाँच";
     static readonly (string Name, Regex Rx)[] Rules = Daily.First.Concat(new (string, string)[]
     {
-        ("settings.open", @"^(open |show |go to )?(your |itachi('s)? |the )?(settings|preferences|options|control cent(er|re))( kholo| khol do)?[.!]*$|^(सेटिंग्स?|सेटिंग) (खोलो|खोल दो)[.!]*$"),
+        ("settings.open", @"^(open |show |go to )?(your |jarvis('s)? |itachi('s)? |the )?(settings|preferences|options|control cent(er|re))( kholo| khol do| dikhao)?[.!]*$|^(jarvis|itachi) (ki )?settings( kholo| khol do| dikhao)?[.!]*$|^(सेटिंग्स?|सेटिंग) (खोलो|खोल दो|दिखाओ)[.!]*$"),
         ("stop", @"^(stop[.,]? stop.{0,12}|stop talking|stop|stop it|stop everything|abort|freeze|ruko|ruk jao|ruk ja|bas|bas karo|रुको|रुक जाओ|बस|बस करो)[.!]*$"),
         ("resume", @"^(resume|you can continue|start working again|phir se shuru karo)[.!]*$"),
         ("undo", @"^(undo|undo that|put it back|wapas karo|वापस करो)[.!]*$"),

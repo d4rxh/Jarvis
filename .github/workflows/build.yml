@@ -36,9 +36,11 @@ jobs:
           Copy-Item $ff.FullName "tools\ffmpeg.exe" -Force
           Remove-Item -Recurse -Force "$env:TEMP\ffmpeg-ext", $zip
           .\tools\ffmpeg.exe -version | Select-Object -First 1
-      - name: Build all C# projects
+      - name: Build and test C# projects
         shell: bash
-        run: for p in src/Itachi.Service src/Itachi.Cli src/Itachi.Control src/Itachi.Spatial tests/Itachi.Tests; do dotnet build "$p" -c Release --nologo -v q || exit 1; done
+        run: |
+          for p in src/Itachi.Service src/Itachi.Cli src/Itachi.Control src/Itachi.Spatial tests/Itachi.Tests; do dotnet build "$p" -c Release --nologo -v q || exit 1; done
+          dotnet test tests/Itachi.Tests -c Release --no-build --nologo --filter "FullyQualifiedName~CommandTests"
       - name: Download small voice models (21 MB)
         shell: bash
         run: bash scripts/get-models.sh small
@@ -51,17 +53,17 @@ jobs:
           name: JARVIS-Setup-win-x64
           path: dist/release/JARVIS-Setup-*.exe
           if-no-files-found: error
-      - name: Publish GitHub Release v0.9.0
+      - name: Publish GitHub Release v0.9.2
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist\release\JARVIS-Setup-*.exe | Select-Object -First 1).FullName
-          $tag = "v0.9.1"
+          $tag = "v0.9.2"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --title "JARVIS $tag" --notes "Bugfix release: fixed self-echo repeat loops, noisy wake-word false triggers, edge-tts/ffmpeg pipe deadlocks & leading-dash text bug, NVIDIA NIM API compatibility (no reasoning_effort, max_tokens + tool_calls fix), and missing-Whisper loop."
+            gh release create $tag $exe --title "JARVIS $tag" --notes "Fixed Settings reopening (Dock button, Start Menu shortcut, window restore & focus, 'jarvis settings' intent, PasswordBox focus save), NVIDIA NIM key save ('ai.nvidia' allowlist), and 'Jarvis'/'Hey Jarvis' wake-word detection + spoken 'Yes?' acknowledgment + Groq/OpenAI Whisper cloud STT support."
           }

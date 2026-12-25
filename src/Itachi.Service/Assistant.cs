@@ -235,7 +235,7 @@ public sealed partial class Assistant(Kernel k)
             case "settings.open":
             {
                 var exe = Path.Combine(AppContext.BaseDirectory, "ItachiSettings.exe"); if (!File.Exists(exe)) return new("The settings window isn't installed next to me.", Note("The settings window isn't installed next to me.", "warn"));
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false })?.Dispose(); return Say("Settings are open.", "Settings khol di hain.", "सेटिंग्स खुल गई हैं।");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose(); return Say("Settings are open.", "Settings khol di hain.", "सेटिंग्स खुल गई हैं।");
             }
             case "workspace.set":
             {

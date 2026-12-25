@@ -96,8 +96,8 @@ public sealed class Cockpit(Engine e, Words w) : Panel(e, w)
 public sealed class Dock(Engine e, Words w, Func<string, bool> on) : Panel(e, w)
 {
     public override string Id => "dock"; protected override bool AlwaysClose => false; float _hot; int _over = -1;
-    static readonly (string Id, string Icon, string Name)[] Items = [("talk", "\uE720", "Talk"), ("type", "\uE765", "Type"), ("show.today", "\uE787", "Today"), ("show.vitals", "\uE9D9", "System"), ("show.drives", "\uEDA2", "Storage"), ("show.links", "\uE71B", "Accounts"), ("deep", "\uE7B3", "Sharingan"), ("review", "\uE713", "Controls"), ("hud", "\uE711", "Close")];
-    public override void Build() { W = 792; H = 92; Framed = false; } protected override (float X, float Y) CloseAt => (-900, -900);
+    static readonly (string Id, string Icon, string Name)[] Items = [("talk", "\uE720", "Talk"), ("type", "\uE765", "Type"), ("show.today", "\uE787", "Today"), ("show.vitals", "\uE9D9", "System"), ("show.drives", "\uEDA2", "Storage"), ("show.links", "\uE71B", "Accounts"), ("deep", "\uE7B3", "Sharingan"), ("review", "\uE72E", "Controls"), ("settings", "\uE713", "Settings"), ("hud", "\uE711", "Close")];
+    public override void Build() { W = 880; H = 92; Framed = false; } protected override (float X, float Y) CloseAt => (-900, -900);
     protected override bool Live => _hot > .001f && _hot < .999f;
     protected override void Paint()
     {

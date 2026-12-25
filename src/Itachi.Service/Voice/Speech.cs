@@ -34,8 +34,8 @@ public sealed class Ears : IDisposable
         if (denoise) { var d = new OnlineSpeechDenoiserConfig(); d.Model.Gtcrn.Model = Where.Audio("gtcrn_simple.onnx"); d.Model.NumThreads = 1; _clean = new(d); }
     }
 
-    /// <summary>How readily the name is heard: higher threshold avoids random false wakes from TV, fans, noise and self-echo.</summary>
-    public static float Boost = 1.6f, Sure = .28f;
+    /// <summary>How readily the name is heard: tuned for reliable “Jarvis” / “Hey Jarvis” detection while Whisper verifies the transcript.</summary>
+    public static float Boost = 2.0f, Sure = .14f;
 
     public void EnableWake(bool on)
     {
@@ -50,7 +50,7 @@ public sealed class Ears : IDisposable
     {
         var known = File.ReadLines(Where.Kws("tokens.txt")).Select(l => l.Split(' ')[0]).ToHashSet();
         // Clean wake spellings focused on "Jarvis" / "Hey Jarvis" (removed noisy phrases that triggered on normal speech).
-        string[] say = ["▁JA R VI S", "▁JA R V IS", "▁JA R V I S", "▁HE Y ▁JA R VI S", "▁JA V AS", "▁HE Y ▁JA V AS"];
+        string[] say = ["▁JA R VI S", "▁JA R V IS", "▁JA R V I S", "▁J A R V I S", "▁JA V AS", "▁JA R V ES", "▁HE Y ▁JA R VI S", "▁HE Y ▁JA R V IS", "▁HE Y ▁J A R V I S", "▁HE Y ▁JA V AS", "▁O K ▁JA R VI S", "▁H I ▁JA R VI S"];
         return string.Join('\n', say.Where(s => s.Split(' ').All(known.Contains)).Select(s => s + " @JARVIS"));
     }
 
@@ -77,17 +77,20 @@ public sealed class Ears : IDisposable
 
 public sealed record Heard(string Text, string Lang, double Ms);
 
-/// <summary>Whisper on the local GPU, as a small server that starts with listening and leaves after a while.</summary>
-public sealed class Whisper(Settings settings) : IDisposable
+/// <summary>Whisper speech recognition: local GPU when installed, or Groq/OpenAI Whisper API when a key is saved.</summary>
+public sealed class Whisper(Settings settings, Secrets? secrets = null) : IDisposable
 {
     readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(120) }; readonly SemaphoreSlim _gate = new(1); Process? _p; int _port; long _used;
     static string Exe => Path.Combine(Paths.Models, "bin", "whisper", "Release", "whisper-server.exe"); static string Model => Path.Combine(Paths.Models, "asr", "ggml-large-v3-turbo-q5_0.bin");
     public static bool Installed => File.Exists(Exe) && File.Exists(Model); public bool Running => _p is { HasExited: false };
+    public bool CanListen => Installed || CloudStt() != null;
+    (string Url, string Model, string Key)? CloudStt() => secrets?.Get("ai.groq") is { Length: > 0 } gk ? ("https://api.groq.com/openai/v1/audio/transcriptions", "whisper-large-v3-turbo", gk) : secrets?.Get("ai.openai") is { Length: > 0 } ok ? ("https://api.openai.com/openai/v1/audio/transcriptions", "whisper-1", ok) : null;
     // Names the model would otherwise mishear. It is a hint to the recogniser, nothing more.
     string Hint => "JARVIS, GitHub, Blender, OBS, YouTube, thumbnail, sponsor, render, script. " + settings.Get("voice.words", "");
 
     public async Task Ready(CancellationToken c = default)
     {
+        if (!Installed && CloudStt() != null) return;
         await _gate.WaitAsync(c);
         try
         {
@@ -103,10 +106,23 @@ public sealed class Whisper(Settings settings) : IDisposable
 
     public async Task<Heard> Read(float[] s, CancellationToken c = default)
     {
-        var w = Stopwatch.StartNew(); await Ready(c); var (t, l) = await Once(s, "auto", c);
+        var w = Stopwatch.StartNew();
+        if (!Installed && CloudStt() is { } cloud)
+        {
+            var cd = await SendCloud(cloud.Url, cloud.Model, cloud.Key, s, c);
+            var ct = cd.Str("text") ?? ""; var cl = cd.Str("language") ?? "en";
+            return new(Tidy(ct), cl.StartsWith("hi", StringComparison.OrdinalIgnoreCase) ? "hi" : "en", w.Elapsed.TotalMilliseconds);
+        }
+        await Ready(c); var (t, l) = await Once(s, "auto", c);
         // Hindi is often taken for Urdu or a neighbour; this owner speaks English, Hindi and a mix of both.
         if (l is not ("en" or "english" or "hi" or "hindi")) (t, l) = await Once(s, "hi", c);
         _used = Environment.TickCount64; return new(Tidy(t), l.StartsWith("hi") ? "hi" : "en", w.Elapsed.TotalMilliseconds);
+    }
+    async Task<JsonElement> SendCloud(string url, string model, string key, float[] s, CancellationToken c)
+    {
+        using var f = new MultipartFormDataContent(); var b = new ByteArrayContent(Wav.Bytes(s, Mic.Rate)); b.Headers.ContentType = new MediaTypeHeaderValue("audio/wav"); f.Add(b, "file", "a.wav"); f.Add(new StringContent(model), "model"); f.Add(new StringContent("verbose_json"), "response_format"); f.Add(new StringContent("0.0"), "temperature"); f.Add(new StringContent(Hint), "prompt");
+        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = f }; req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
+        using var r = await _http.SendAsync(req, c); r.EnsureSuccessStatusCode(); return Json.Read<JsonElement>(await r.Content.ReadAsStringAsync(c));
     }
     /// <summary>What was said and when, for subtitles.</summary>
     public async Task<List<Itachi.Service.Line>> Timed(float[] s, CancellationToken c = default)
@@ -130,7 +146,7 @@ public sealed class Whisper(Settings settings) : IDisposable
     public static string Tidy(string t)
     {
         t = Regex.Replace(t, @"\[[^\]]*\]|\([^)]*\)|♪", "").ReplaceLineEndings(" "); t = Regex.Replace(t, @"\s+", " ").Trim(); if (Regex.IsMatch(t, @"^(thank you( for watching| very much)?|thanks for watching|bye|you|\.+|please subscribe.*|subtitles by.*|धन्यवाद|सब्सक्राइब.*)[.! ।]*$", RegexOptions.IgnoreCase)) return "";
-        t = Regex.Replace(t, @"\b(j[ae]r?[vw][iae]s|jarviz|jarvish)\b|जार?्?विस|जार्विस|जारविस|जाविस", "Jarvis", RegexOptions.IgnoreCase);
+        t = Regex.Replace(t, @"\b(j[aei]r?[vw][iaeou]s|jarviz|jarvish|javish|jarvesh|jervis|gervis)\b|जार?्?विस|जर्विस|जरविस|जाविस|जारविस", "Jarvis", RegexOptions.IgnoreCase);
         return t;
     }
     public void Trim(TimeSpan idle) { if (Running && Environment.TickCount64 - _used > idle.TotalMilliseconds) Stop(); }

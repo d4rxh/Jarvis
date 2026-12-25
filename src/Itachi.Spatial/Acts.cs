@@ -41,6 +41,7 @@ public sealed partial class App
             case "hud.on": Hud(true); break;
             case "dim": _pit.Dim = !_pit.Dim; break;
             case "review": if (Of("review") is { Leaving: < 0 } c) { c.Dismiss(); Rects(); } else OpenReview(); break;
+            case "settings": if (_online) { Hud(false); _ = Send("settings.open"); } else return "the core isn't connected"; break;
             case "boot": Boot(); break;
             case "talk": if (_online) _ = Send("listen"); else return "the core isn't connected"; break;
             case "type": TypeLine(); break;

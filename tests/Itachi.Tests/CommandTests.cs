@@ -71,4 +71,12 @@ public class CommandTests
 
     [Theory] [InlineData("in 20 minutes to check the render", 1200, "to check the render")] [InlineData("1 hour and 30 minutes", 5400, "")] [InlineData("half an hour", 1800, "")] [InlineData("an hour and a half", 5400, "")] [InlineData("20 minute baad", 1200, "")] [InlineData("aadhe ghante baad", 1800, "")] [InlineData("90 seconds", 90, "")]
     public void Lengths_of_time_are_understood(string said, double seconds, string left) { var f = Spans.Find(said)!.Value; Assert.Equal(seconds, f.Span.TotalSeconds); Assert.Equal(left, f.Left); }
+
+    [Theory]
+    [InlineData("open settings")] [InlineData("open jarvis settings")] [InlineData("jarvis settings")] [InlineData("jarvis ki settings kholo")] [InlineData("सेटिंग्स खोलो")]
+    public void Settings_commands_are_recognized(string said) => Assert.Equal("settings.open", Router.Read(said)?.Name);
+
+    [Theory]
+    [InlineData("Jarvis", true)] [InlineData("Hey Jarvis, what is the time", true)] [InlineData("OK Jarvis", true)] [InlineData("Javis", true)] [InlineData("Jarvish", true)] [InlineData("जर्विस", true)] [InlineData("जार्विस", true)] [InlineData("what is the weather today", false)] [InlineData("open chrome please", false)]
+    public void Wake_word_verification_accepts_jarvis_variants_and_rejects_noise(string heard, bool want) => Assert.Equal(want, Itachi.Voice.Conversation.Called(heard));
 }
