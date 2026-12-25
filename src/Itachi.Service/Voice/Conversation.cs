@@ -36,7 +36,7 @@ public sealed class Conversation : IVoice, IDisposable
         });
     }
 
-    public static void ApplyGender(Settings settings, string gender)
+    public static void ApplyGender(Itachi.Core.Store.Settings settings, string gender)
     {
         var fem = gender.Equals("female", StringComparison.OrdinalIgnoreCase);
         settings.Set("voice.edge.en", fem ? "en-GB-SoniaNeural" : "en-GB-RyanNeural", Origin.Owner);
