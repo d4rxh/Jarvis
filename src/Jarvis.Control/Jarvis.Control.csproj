@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>JarvisSettings</AssemblyName>
+    <ApplicationIcon>..\..\assets\jarvis.ico</ApplicationIcon>
+    <RootNamespace>Jarvis.Control</RootNamespace>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>..\Jarvis.Shell\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\assets\fonts\Anek.ttf" Link="Anek.ttf" />
+    <PackageReference Include="QRCoder" Version="1.*" />
+    <ProjectReference Include="..\Jarvis.Core\Jarvis.Core.csproj" />
+  </ItemGroup>
+</Project>

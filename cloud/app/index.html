@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d0f11">
+<title>JARVIS</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="app.css">
+<main>
+  <p id="state" role="status"></p>
+  <h1 id="lead"></h1>
+  <p id="why"></p>
+  <p id="act"></p>
+  <ol id="next"></ol>
+  <section id="issues" aria-label="Needs attention"></section>
+  <section id="waiting" aria-label="Waiting for the PC"></section>
+</main>
+<form id="say">
+  <label for="text">Add a task or a note</label>
+  <div><input id="text" autocomplete="off" enterkeyhint="send" maxlength="300"><button>Add</button></div>
+  <fieldset><legend>Kind</legend><label><input type="radio" name="kind" value="task" checked>Task</label><label><input type="radio" name="kind" value="note">Remember</label></fieldset>
+</form>
+<script type="module" src="app.js"></script>
+</html>

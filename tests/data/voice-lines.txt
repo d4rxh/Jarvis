@@ -1,0 +1,7 @@
+# lang|speakers|text|name
+en|26,16|Good afternoon, sir. Everything is ready. Your script is due at 5 PM, and the render finished without errors.|en1
+en|26|JARVIS found 3 repositories on GitHub. The RTX 5060 Ti has 16 GB of memory, so Kubernetes is hardly necessary.|en2
+hi|33,34,31,32|नमस्ते सर, सब तैयार है। आपकी स्क्रिप्ट पाँच बजे तक पूरी करनी है, और रेंडर बिना किसी गलती के पूरा हो गया।|hi1
+hi|33,34|आज 3 काम बाकी हैं। सबसे पहले वीडियो की एडिटिंग, फिर थंबनेल, और शाम को स्पॉन्सर का जवाब।|hi2
+hinglish|33,34,26|Aaj ka plan simple hai. Pehle script complete karo, phir 4:30 PM par recording shuru karna hai.|mix1
+hinglish|33,26|Sir, render complete ho gaya hai. Abhi sponsor ka email pending hai, main draft bana sakta hoon.|mix2

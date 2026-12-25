@@ -1,0 +1,25 @@
+@font-face { font-family: Anek; src: url(anek.ttf); font-weight: 100 800; font-stretch: 75% 125%; font-display: swap }
+:root { --ground: #0d0f11; --ice: #f1f6f9; --mist: #a9b0b5; --line: #23282c; --signal: #80dbed; --amber: #f5b85c; color-scheme: dark }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+html { background: var(--ground); color: var(--ice); font: 400 1.0625rem/1.45 Anek, system-ui, sans-serif; -webkit-text-size-adjust: 100% }
+body { min-height: 100dvh; display: flex; flex-direction: column; max-width: 34rem; margin: 0 auto; padding: max(2rem, env(safe-area-inset-top)) 1.5rem 0 }
+main { flex: 1 }
+#state { color: var(--mist); font-size: .9375rem; min-height: 1.4em }
+h1 { font-size: clamp(1.9rem, 8.4vw, 2.6rem); line-height: 1.1; font-weight: 500; font-stretch: 88%; text-wrap: balance; margin-top: 3.2rem }
+#why { color: var(--mist); margin-top: .7rem }
+h2 { font-size: 1.0625rem; font-weight: 500; margin: 2.4rem 0 .2rem }
+ol, ul { list-style: none }
+#next { margin-top: 2.4rem }
+li { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: baseline; padding: .8rem 0; border-bottom: 1px solid var(--line) }
+li small { color: var(--mist); font-size: .9375rem }
+li.late small, .warn { color: var(--amber) }
+li button { grid-column: 1 / -1; justify-self: start; color: var(--mist); padding: .55rem 0 }
+button { background: none; border: 0; font: inherit; color: var(--signal); cursor: pointer; min-height: 2.75rem }
+form { position: sticky; bottom: 0; background: var(--ground); padding: 1.2rem 0 calc(1rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); margin-top: 2.4rem }
+form > label { color: var(--mist); font-size: .9375rem }
+form div { display: flex; gap: 1rem; align-items: baseline }
+#text { flex: 1; min-width: 0; background: none; border: 0; border-bottom: 1px solid #4b5359; color: var(--ice); font: inherit; font-size: 1.1875rem; padding: .5rem 0; border-radius: 0 }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px } #text:focus-visible { outline: 0; border-bottom-color: var(--signal) }
+fieldset { border: 0; display: flex; gap: 1.5rem; margin-top: .5rem } legend { position: absolute; clip-path: inset(50%); width: 1px }
+fieldset label { color: var(--mist); min-height: 2.75rem; display: flex; align-items: center } fieldset input { position: absolute; opacity: 0 } fieldset label:has(:checked) { color: var(--signal) } fieldset label:has(:focus-visible) { outline: 2px solid var(--signal); outline-offset: 2px }
+[hidden] { display: none }

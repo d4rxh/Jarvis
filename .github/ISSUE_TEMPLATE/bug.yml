@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Remove API keys, names and private text from logs and screenshots before you post them.**"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: JARVIS version
+      description: Settings, About
+      placeholder: 0.9.0
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R and type winver
+      placeholder: Windows 11 24H2
+    validations: { required: true }
+  - type: input
+    id: gpu
+    attributes:
+      label: Graphics card
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Which AI do you use?
+      options: [Gemini, OpenAI, Anthropic, OpenRouter, Groq, Another address, Offline model, None yet]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "From %LOCALAPPDATA%\\Jarvis\\data\\logs, only the lines around the problem"
+      render: text

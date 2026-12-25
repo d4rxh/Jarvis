@@ -1,0 +1,3 @@
+en|26,27,24,16,17,21,3|Good afternoon, sir. Everything is ready. Your script is due at 5 PM, and the render finished without errors.|english
+hi|33,34,31,32|नमस्ते सर, सब तैयार है। आपकी स्क्रिप्ट पाँच बजे तक पूरी करनी है, और रेंडर बिना किसी गलती के पूरा हो गया।|hindi
+hinglish|33,34,31|Aaj ka plan simple hai. Pehle script complete karo, phir 4:30 PM par recording shuru karna hai.|hinglish

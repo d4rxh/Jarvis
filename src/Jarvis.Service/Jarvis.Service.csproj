@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>JarvisCore</AssemblyName>
+    <ApplicationIcon>..\..\assets\jarvis.ico</ApplicationIcon>
+    <RootNamespace>Jarvis.Service</RootNamespace>
+    <ApplicationManifest>..\Jarvis.Shell\app.manifest</ApplicationManifest>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <TieredPGO>false</TieredPGO>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.4" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.*" />
+    <ProjectReference Include="..\Jarvis.Core\Jarvis.Core.csproj" />
+    <ProjectReference Include="..\Jarvis.Hands\Jarvis.Hands.csproj" />
+    <InternalsVisibleTo Include="Jarvis.Tests" />
+  </ItemGroup>
+</Project>

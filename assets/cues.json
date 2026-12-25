@@ -1,0 +1,6 @@
+{
+  "boot":   { "cage": [0.46, 0.64, 0.80], "gimbal": [1.02, 1.18], "lens": 1.40, "ignite": 1.72, "travel": 2.30, "dock": 2.92 },
+  "deepen": { "unlock": 0.16, "cage": [0.66, 0.92, 1.18], "spin": 1.95, "peak": 3.05, "end": 3.9 },
+  "relax":  { "lock": 0.62, "end": 0.9 },
+  "panel":  { "lock": 0.28, "glass": 0.56, "end": 1.3 }
+}

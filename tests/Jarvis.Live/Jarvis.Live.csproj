@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Jarvis.Live</RootNamespace>
+    <ApplicationManifest>..\..\src\Jarvis.Shell\app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Jarvis.Hands\Jarvis.Hands.csproj" />
+  </ItemGroup>
+</Project>

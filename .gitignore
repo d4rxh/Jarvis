@@ -1,0 +1,15 @@
+bin/
+obj/
+.nuget/
+.cache/
+.venv/
+node_modules/
+.wrangler/
+/data/
+/models/
+/dist/
+*.db
+*.db-wal
+*.db-shm
+*.user
+.serena/cache/

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Save to JARVIS",
+  "version": "0.1.0",
+  "description": "Saves the conversation or page you are looking at to a file that JARVIS can import. It runs only when you press it.",
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "action": { "default_title": "Save this page to JARVIS" },
+  "background": { "service_worker": "background.js", "type": "module" }
+}

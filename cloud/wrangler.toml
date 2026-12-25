@@ -1,0 +1,16 @@
+# Fits Cloudflare's free plan. Deployment needs your own account; see docs/INTEGRATIONS.md.
+name = "itachi-node"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./app"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "itachi"
+database_id = "replace-with-the-id-that-d1-create-prints"
+
+# PC_HASH and PHONE_HASH are set with `npx wrangler secret put`. JARVIS prints both values.

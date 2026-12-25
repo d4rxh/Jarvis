@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><AssemblyName>jarvis-cli</AssemblyName><RootNamespace>Jarvis.Cli</RootNamespace></PropertyGroup>
+  <ItemGroup><ProjectReference Include="..\Jarvis.Core\Jarvis.Core.csproj" /></ItemGroup>
+</Project>
