@@ -42,7 +42,7 @@ public sealed class LiveSession(Secrets secrets, Settings settings, Usage usage,
 
     public static JsonObject Setup(string model, string system, IEnumerable<Tool> tools, string voice, string? handle)
     {
-        var f = new JsonArray(); foreach (var t in tools) f.Add(new JsonObject { ["name"] = t.Name, ["description"] = t.What, ["parametersJsonSchema"] = JsonSerializer.SerializeToNode(t.Parameters, Json.Options) });
+        var f = new JsonArray(); foreach (var t in tools) f.Add(new JsonObject { ["name"] = t.Name, ["description"] = t.What, ["parameters"] = JsonSerializer.SerializeToNode(t.Parameters, Json.Options) });
         return new() { ["setup"] = new JsonObject
         {
             ["model"] = "models/" + model, ["systemInstruction"] = new JsonObject { ["parts"] = new JsonArray(new JsonObject { ["text"] = system }) },

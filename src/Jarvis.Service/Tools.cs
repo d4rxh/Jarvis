@@ -111,7 +111,15 @@ public static class Tools
             new("news_search", "Recent news headlines with dates and links.", Obj(new { query = S("topic") }, "query"), async (e, c) => Wrap("news feeds", string.Join("\n", (await Feeds.News(Need(e, "query"), c)).Take(10).Select(n => $"{n.At:d MMM yyyy} | {n.Title} | {n.Source} | {n.Url}")))),
             new("github_search", "Public GitHub repositories by popularity.", Obj(new { query = S("topic") }, "query"), async (e, c) => Wrap("GitHub", string.Join("\n", (await Feeds.Repos(Need(e, "query"), c)).Take(8).Select(r => $"{r.Name} | {r.Stars} stars | updated {r.Updated:d MMM yyyy} | {r.About} | {r.Url}")))),
             new("web_read", "Read the text of one public web page.", Obj(new { url = S("full address") }, "url"), async (e, c) => run.MayVisit(Need(e, "url")) ? Wrap(Need(e, "url"), Web.Plain(await Web.Text(Need(e, "url"), c: c))) : "I only read addresses that you or a source gave exactly, because a composed one could carry private information out."),
-            new("app_open", "Open a program on this PC, or bring it to the front.", Obj(new { app = S("its name") }, "app"), async (e, c) => { var x = Need(e, "app"); var r = await Act("app.launch", new { app = x }, $"Open {x}", t => k.Hands.Open(x, t), c); if (Desk.Find(x) is { } w) run.On(w.Handle); return r; }),
+            new("app_open", "Open a program on this PC, or bring it to the front.", Obj(new { app = S("its name") }, "app"), async (e, c) =>
+            {
+                var x = Need(e, "app");
+                if (Assistant.Sites.TryGetValue(x, out var siteUrl) && (!Assistant.DesktopSiteApps.Contains(x) || !(await Task.Run(HandsService.Apps, c)).Any(a => Jarvis.Hands.Match.Score(x, a.Name) >= .92)))
+                    return await Act("url.open", new { host = new Uri(siteUrl).Host }, $"Open {x}", t => k.Hands.Browse(siteUrl, t), c);
+                var r = await Act("app.launch", new { app = x }, $"Open {x}", t => k.Hands.Open(x, t), c);
+                if (Desk.Find(x) is { } w) run.On(w.Handle);
+                return r;
+            }),
             new("page_open", "Open a web page in the owner's browser and wait for it to load.", Obj(new { url = S("full address") }, "url"), async (e, c) => { var u = Need(e, "url"); var r = await Act(run.MayVisit(u) ? "url.open" : "data.share", new { host = u }, $"Open {u}", t => k.Hands.Browse(u, t), c); if (!r.StartsWith("Waiting")) await Task.Delay(1500, c); return r; }),
             new("screen_look", "See inside any open app: its title and a numbered list of every button, link, chat, message, file name, text and field visible now. Use it before pressing, and whenever they ask what is on screen. Name the app whenever they mention one, such as WhatsApp. Look again after scrolling or pressing.", Obj(new { app = S("only if they named another open window") }), async (e, c) =>
             {

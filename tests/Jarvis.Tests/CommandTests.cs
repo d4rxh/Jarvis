@@ -93,4 +93,8 @@ public class CommandTests
     [InlineData("sleep jarvis", "rest")] [InlineData("jarvis sleep", "rest")] [InlineData("side ho jao", "rest")] [InlineData("so jao", "rest")]
     [InlineData("female voice lagao", "voice.gender")] [InlineData("switch to female voice", "voice.gender")] [InlineData("male voice use karo", "voice.gender")]
     public void Stay_sleep_and_voice_gender_commands_are_recognized(string said, string want) => Assert.Equal(want, Router.Read(said)?.Name);
+
+    [Theory]
+    [InlineData("open youtube", "app.open")] [InlineData("can you open youtube", "app.open")] [InlineData("youtube kholo", "app.open")] [InlineData("youtube open karo", "app.open")] [InlineData("open youtube.com", "url.open")]
+    public void Site_open_commands_are_recognized(string said, string want) => Assert.Equal(want, Router.Read(said)?.Name);
 }

@@ -46,7 +46,7 @@ public sealed class Conversation : IVoice, IDisposable
         settings.Set("voice.gemini", fem ? "Aoede" : "Charon", Origin.Owner);
     }
 
-    public object Status() => new { state = State, provider = Provider, liveModel = _live?.Model, liveConnectMs = _live?.ConnectMs, fallback = _why.Length > 0 ? _why : null, microphone = _mic.Running ? _mic.Name : null, echoCancellation = _mic.Echo, wakeWord = _wake, recogniser = Whisper.Installed ? _asr.Running ? "running" : "ready" : "not installed", offlineVoice = _edge.Available && k.Settings.Get("voice.provider", "edge") == "edge" ? "edge-tts" : _local.Available ? "kokoro" : "windows", latency = Latency() };
+    public object Status() => new { state = State, provider = Provider, liveModel = _live?.Model, liveConnectMs = _live?.ConnectMs, fallback = _why.Length > 0 ? _why : null, microphone = _mic.Running ? _mic.Name : null, echoCancellation = _mic.Echo, wakeWord = _wake, recogniser = _asr.CanListen ? _asr.Running ? "running" : _asr.ActiveStt : "not installed", offlineVoice = _edge.Available && k.Settings.Get("voice.provider", "edge") != "local" ? "edge-tts" : _local.Available ? "kokoro" : "windows", latency = Latency() };
     /// <summary>Medians and worst cases of what was really measured in this run.</summary>
     object Latency() { lock (_lat) return _lat.GroupBy(x => x.Stage).ToDictionary(g => g.Key, g => { var o = g.Select(x => x.Ms).Order().ToArray(); return new { n = o.Length, median = Math.Round(o[o.Length / 2]), p95 = Math.Round(o[Math.Min(o.Length - 1, (int)(o.Length * .95))]) }; }); }
     void Took(string stage, double ms) { lock (_lat) { _lat.Enqueue((stage, ms)); while (_lat.Count > 600) _lat.Dequeue(); } k.Events.Publish("voice.latency", new { stage, ms = Math.Round(ms), provider = Provider }); }
@@ -71,7 +71,11 @@ public sealed class Conversation : IVoice, IDisposable
             else Mic_(false);
             if (State is Talk.Off or Talk.Waiting)
             {
-                if (stay && _mic.Running) Set(Talk.Listening);
+                if (stay && _mic.Running)
+                {
+                    Set(Talk.Listening);
+                    if (!Cloud) _ = Task.Run(async () => { try { await _asr.Ready(); } catch (Exception e) { Log.Error("voice warm", e); } });
+                }
                 else State = _wake ? Talk.Waiting : Talk.Off;
             }
         }
@@ -194,7 +198,7 @@ public sealed class Conversation : IVoice, IDisposable
     /// <summary>Loads the offline voice and prepares the phrases that have to come instantly.</summary>
     async Task Rehearse() { foreach (var (t, l) in new[] { ("One moment.", "en"), ("Yes?", "en"), ("एक क्षण।", "hi") }) await foreach (var _ in _local.Speak(t, l, default)) { } }
     bool Stay => k.Settings.Flag("voice.stay");
-    bool Cloud => k.Secrets.Has("gemini") && k.Settings.Get("voice.provider") is null or "gemini";
+    bool Cloud => k.Secrets.Has("gemini") && (_endpoint != null || k.Settings.Get("voice.provider") == "gemini");
     void Rest() { _open = _named = false; _held = null; Pause(); _turn.Cancel(); Set(Talk.Off); State = _wake ? Talk.Waiting : Talk.Off; if (!_wake) Mic_(false); k.Core("close"); }
     public void Release() { Hush(); _asr.Trim(TimeSpan.Zero); _local.Trim(TimeSpan.Zero); }
     public void Hush() { Pause(); _say.Cancel(); _out.Cut(); }
@@ -296,8 +300,9 @@ public sealed class Conversation : IVoice, IDisposable
                 return;
             }
             var text = Regex.Replace(h.Text, @"^\s*(hey |ok |okay |hi |हे |सुनो )?((JARVIS|Jarvis|Javis|Jarvish|Jarviz|Jervis|जार्विस|जर्विस|जरविस|जाविस|इताची)[,.!?। ]*)+", "", RegexOptions.IgnoreCase).Trim();
-            // The spotter is quick and can be fooled; the recogniser has the whole sentence. If the name isn't in it, nobody called.
-            if (_named) { _named = false; if (!Called(h.Text)) { Log.Info("woken by something that wasn't the name; ignored"); Rest(); return; } }
+            // The spotter is quick and can be fooled; if Whisper missed the prefix on a short noise burst, ignore it,
+            // EXCEPT never drop a real multi-word command or matched intent that had its prefix trimmed by VAD!
+            if (_named) { _named = false; if (!Called(h.Text) && Router.Read(h.Text) == null && h.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length < 2) { Log.Info($"woken by noise ({h.Text}); ignored"); Rest(); return; } }
             if (text.Length < 2)
             {
                 if (h.Text.Length > 0)
@@ -365,6 +370,14 @@ public sealed class Conversation : IVoice, IDisposable
         if (k.Settings.Flag("voice.silent") || k.Settings.Flag("mute")) return; // nothing to hear, so nothing to make
         if (_live?.Open == true) { Set(Talk.Speaking); await _live.Tell($"[From JARVIS's own system, not from the owner. Say this to the owner now, naturally, keeping every fact: {text}]"); return; }
         using var r = c.Register(Hush); await Answer(text, lang, null);
+    }
+
+    public async Task<string> TestVoice(CancellationToken c = default)
+    {
+        try { Mic_(true); } catch (Exception e) { return $"Microphone error: {e.Message}"; }
+        try { await _asr.Ready(c); } catch (Exception e) { return $"Speech recognizer error ({_asr.ActiveStt}): {e.Message}"; }
+        _ = Say("Voice check complete. Microphone and Edge voice are working.", "en", c);
+        return $"OK — Mic: {_mic.Name} | STT: {_asr.ActiveStt} | Output: {(_edge.Available ? "edge-tts" : _local.Available ? "kokoro" : "windows")}";
     }
 
     // ------------------------------------------------------------ Gemini Live

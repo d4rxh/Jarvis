@@ -53,17 +53,17 @@ jobs:
           name: JARVIS-Setup-win-x64
           path: dist/release/JARVIS-Setup-*.exe
           if-no-files-found: error
-      - name: Publish GitHub Release v1.0.0
+      - name: Publish GitHub Release v1.0.1
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist\release\JARVIS-Setup-*.exe | Select-Object -First 1).FullName
-          $tag = "v1.0.0"
+          $tag = "v1.0.1"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --title "JARVIS $tag" --notes "JARVIS v1.0.0: Standalone JARVIS rebrand & clean history, built-in CPU Whisper Tiny STT (voice commands work out-of-the-box without 1.3 GB downloads), instant wake-word/loud-voice interrupt barge-in, Stay Awake until 'Sleep Jarvis', Male & Female Edge TTS personas, NVIDIA NIM, live web_search, full Autonomous VS Code/browser control + make_collage."
+            gh release create $tag $exe --title "JARVIS $tag" --notes "JARVIS v1.0.1: Non-Gemini default voice stack (built-in CPU Whisper Tiny + optional free Groq Whisper STT + Edge TTS Male/Female), Whisper Tiny Language='en' + mic peak normalization + sensitive VAD (0.28f), fixed Arm()/Listen() conflict, fixed 'open youtube' when YouTube is already open in a browser tab, Voice Diagnostics button in Settings."
           }

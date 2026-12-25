@@ -48,8 +48,8 @@ public sealed partial class Assistant(Kernel k)
             catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TimeoutException or ArgumentException or UnauthorizedAccessException or IOException) { Log.Error("ask", e); r = new(Plainly(e, lang), Note(Plainly(e, lang), "warn"), lang); k.Sound("error"); }
             r = r with { Ms = Math.Round(w.Elapsed.TotalMilliseconds, 1), Lang = lang, Intent = r.Intent.Length > 0 ? r.Intent : i?.Name ?? (many != null ? "several" : "deep") };
             if (said) k.Db.Exec("INSERT INTO turns(at,who,text,lang,session) VALUES($now,'itachi',$text,$lang,$via)", new { now = k.Clock.Now, text = r.Text, lang, via }); k.Events.Publish("turn.finished", new { r.Intent, r.Ms, r.Deep, via });
-            if (r.Scene != null) k.Show(r.Scene); else if (r.Text.Length > 0 && via != "voice") k.Show(Note(r.Text)); else k.Core("close");
-            k.Mood("idle"); k.TalkingUntil = k.Clock.Now.AddSeconds(Math.Max(45, (r.Scene?.Seconds ?? 8) + 10));
+            if (r.Scene != null) k.Show(r.Scene); else if (r.Text.Length > 0 && via != "voice") k.Show(Note(r.Text)); else if (via != "voice") k.Core("close");
+            if (via != "voice") k.Mood("idle"); k.TalkingUntil = k.Clock.Now.AddSeconds(Math.Max(45, (r.Scene?.Seconds ?? 8) + 10));
         }
         finally { _turn.Release(); }
         if (speak && via != "voice" && r.Text.Length > 0 && k.Voice != null && k.Attention.Mode(k.Presence).Mode is Quiet.None or Quiet.Break) _ = k.Voice!.Say(r.Text, lang);
@@ -258,8 +258,14 @@ public sealed partial class Assistant(Kernel k)
             case "type": { var f = Desk.Working(); var app = f == null ? "" : Desk.Name(f); return await Act("input.act", new { app, type = i["text"] }, $"Type in {app}", text, x => k.Hands.Type(i["text"]!, null, f?.Handle ?? 0, x), g, c: c); }
             case "app.open":
             {
-                var a = i["app"]!; if (Sites.TryGetValue(a, out var at) && Desk.Find(a) == null && !(await Task.Run(HandsService.Apps, c)).Any(x => Jarvis.Hands.Match.Score(a, x.Name) >= .9)) return await Act("url.open", new { host = new Uri(at).Host }, $"Open {a}", text, x => k.Hands.Browse(at, x), g, c: c);
-                return await Act("app.launch", new { app = a }, $"Open {a}", text, x => k.Hands.Open(a, x), g, c: c); }
+                var a = i["app"]!;
+                if (Sites.TryGetValue(a, out var at))
+                {
+                    var native = DesktopSiteApps.Contains(a) && (await Task.Run(HandsService.Apps, c)).Any(x => Jarvis.Hands.Match.Score(a, x.Name) >= .92);
+                    if (!native) return await Act("url.open", new { host = new Uri(at).Host }, $"Open {a}", text, x => k.Hands.Browse(at, x), g, c: c);
+                }
+                return await Act("app.launch", new { app = a }, $"Open {a}", text, x => k.Hands.Open(a, x), g, c: c);
+            }
             case "url.open": { var s = i["site"]!; return await Act("url.open", new { host = s }, $"Open {s}", text, x => k.Hands.Browse(s, x), g, c: c); }
             case "search": { var yt = i["where"]?.Contains("you", StringComparison.OrdinalIgnoreCase) == true; var at = (yt ? "https://www.youtube.com/results?search_query=" : "https://www.google.com/search?q=") + Uri.EscapeDataString(i["q"]!); return await Act("url.open", new { host = yt ? "youtube.com" : "google.com", q = i["q"] }, $"Search {(yt ? "YouTube" : "Google")} for “{i["q"]}”", text, x => k.Hands.Browse(at, x), g, c: c); }
             case "sync": { k.Events.Publish("sync.requested", new { }, Origin.Owner, "assistant"); var n = k.Db.Query("SELECT id,state,detail FROM connectors ORDER BY id", null, x => (Id: x.Str("id"), State: x.Str("state"))).Where(x => x.State == "connected").ToList(); return n.Count == 0 ? Say("No accounts are connected yet, so there's nothing to sync. You can connect them in settings.", "Abhi koi account connected nahi hai.", "अभी कोई खाता जुड़ा नहीं है।") : Say($"Checking {Phrase.List(n.Select(x => x.Id))} now.", "Abhi check karta hoon.", "अभी जाँच करता हूँ।"); }

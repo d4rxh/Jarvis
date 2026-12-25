@@ -31,7 +31,7 @@ public sealed class Ears : IDisposable
     /// <param name="pause">Silence that ends a turn. Shorter feels quicker but cuts people off.</param>
     public Ears(bool denoise, float pause = .55f)
     {
-        var v = new VadModelConfig { SampleRate = Mic.Rate, NumThreads = 1 }; v.SileroVad.Model = Where.Audio("silero_vad.onnx"); v.SileroVad.Threshold = .5f; v.SileroVad.MinSilenceDuration = .22f; _pause = pause; v.SileroVad.MinSpeechDuration = .1f; v.SileroVad.MaxSpeechDuration = 25; v.SileroVad.WindowSize = Mic.Frame; _vad = new(v, 40);
+        var v = new VadModelConfig { SampleRate = Mic.Rate, NumThreads = 1 }; v.SileroVad.Model = Where.Audio("silero_vad.onnx"); v.SileroVad.Threshold = .28f; v.SileroVad.MinSilenceDuration = .22f; _pause = pause; v.SileroVad.MinSpeechDuration = .08f; v.SileroVad.MaxSpeechDuration = 25; v.SileroVad.WindowSize = Mic.Frame; _vad = new(v, 40);
         if (denoise) { var d = new OnlineSpeechDenoiserConfig(); d.Model.Gtcrn.Model = Where.Audio("gtcrn_simple.onnx"); d.Model.NumThreads = 1; _clean = new(d); }
     }
 
@@ -104,9 +104,22 @@ public sealed class Whisper(Settings settings, Secrets? secrets = null) : IDispo
     public static bool Installed => File.Exists(Exe) && File.Exists(Model); public bool Running => _p is { HasExited: false };
     public static bool TinyInstalled => File.Exists(Where.Tiny("tiny-encoder.int8.onnx")) && File.Exists(Where.Tiny("tiny-decoder.int8.onnx")) && File.Exists(Where.Tiny("tiny-tokens.txt"));
     public bool CanListen => Installed || CloudStt() != null || TinyInstalled;
+    public string ActiveStt => Installed ? "whisper-gpu" : CloudStt() is not null ? (secrets?.Get("ai.groq") is { Length: > 0 } ? "groq-whisper" : "openai-whisper") : TinyInstalled ? "whisper-tiny-cpu" : "none";
     (string Url, string Model, string Key)? CloudStt() => secrets?.Get("ai.groq") is { Length: > 0 } gk ? ("https://api.groq.com/openai/v1/audio/transcriptions", "whisper-large-v3-turbo", gk) : secrets?.Get("ai.openai") is { Length: > 0 } ok ? ("https://api.openai.com/openai/v1/audio/transcriptions", "whisper-1", ok) : null;
     // Names the model would otherwise mishear. It is a hint to the recogniser, nothing more.
     string Hint => "JARVIS, GitHub, Blender, OBS, YouTube, thumbnail, sponsor, render, script. " + settings.Get("voice.words", "");
+
+    /// <summary>Boosts soft laptop microphones smoothly before Whisper decoding so quiet speech isn't dropped.</summary>
+    static float[] Normalize(float[] s)
+    {
+        if (s.Length == 0) return s;
+        float peak = 0; foreach (var x in s) { var a = MathF.Abs(x); if (a > peak) peak = a; }
+        if (peak is < 0.006f or >= 0.35f) return s;
+        var gain = Math.Min(12f, 0.75f / peak);
+        var o = new float[s.Length];
+        for (int i = 0; i < s.Length; i++) o[i] = Math.Clamp(s[i] * gain, -1f, 1f);
+        return o;
+    }
 
     OfflineRecognizer TinyEngine()
     {
@@ -117,7 +130,7 @@ public sealed class Whisper(Settings settings, Secrets? secrets = null) : IDispo
             c.FeatConfig.SampleRate = Mic.Rate; c.FeatConfig.FeatureDim = 80;
             c.ModelConfig.Whisper.Encoder = Where.Tiny("tiny-encoder.int8.onnx");
             c.ModelConfig.Whisper.Decoder = Where.Tiny("tiny-decoder.int8.onnx");
-            c.ModelConfig.Whisper.Language = "";
+            c.ModelConfig.Whisper.Language = settings.Get("voice.lang", "en");
             c.ModelConfig.Whisper.Task = "transcribe";
             c.ModelConfig.Tokens = Where.Tiny("tiny-tokens.txt");
             c.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
@@ -147,11 +160,18 @@ public sealed class Whisper(Settings settings, Secrets? secrets = null) : IDispo
     public async Task<Heard> Read(float[] s, CancellationToken c = default)
     {
         var w = Stopwatch.StartNew();
+        s = Normalize(s);
         if (!Installed && CloudStt() is { } cloud)
         {
-            var cd = await SendCloud(cloud.Url, cloud.Model, cloud.Key, s, c);
-            var ct = cd.Str("text") ?? ""; var cl = cd.Str("language") ?? "en";
-            return new(Tidy(ct), cl.StartsWith("hi", StringComparison.OrdinalIgnoreCase) ? "hi" : "en", w.Elapsed.TotalMilliseconds);
+            try
+            {
+                var cd = await SendCloud(cloud.Url, cloud.Model, cloud.Key, s, c);
+                var ct = cd.Str("text") ?? ""; var cl = cd.Str("language") ?? "en";
+                var tidyCloud = Tidy(ct);
+                Log.Info($"heard via cloud-stt ({w.ElapsedMilliseconds}ms): {tidyCloud}");
+                return new(tidyCloud, cl.StartsWith("hi", StringComparison.OrdinalIgnoreCase) ? "hi" : "en", w.Elapsed.TotalMilliseconds);
+            }
+            catch (Exception e) when (TinyInstalled && e is not OperationCanceledException) { Log.Error("cloud stt failed, falling back to whisper-tiny", e); }
         }
         if (!Installed && TinyInstalled)
         {
@@ -164,6 +184,7 @@ public sealed class Whisper(Settings settings, Secrets? secrets = null) : IDispo
                 return st.Result.Text ?? "";
             }, c);
             var tidy = Tidy(txt);
+            Log.Info($"heard via whisper-tiny ({w.ElapsedMilliseconds}ms): {tidy}");
             return new(tidy, Jarvis.Core.Mind.Router.Language(tidy) == "hi" ? "hi" : "en", w.Elapsed.TotalMilliseconds);
         }
         await Ready(c); var (t, l) = await Once(s, "auto", c);

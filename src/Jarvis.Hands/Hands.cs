@@ -302,9 +302,18 @@ public sealed partial class HandsService(IPointer? pointer = null)
     public async Task<Outcome> Browse(string url, CancellationToken c = default)
     {
         if (!Uri.TryCreate(url.Contains("://") ? url : "https://" + url, UriKind.Absolute, out var u) || u.Scheme is not ("https" or "http")) return new(false, "That isn't a web address I can open.");
-        var before = Desk.Front()?.Title; Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose();
-        for (int i = 0; i < 50; i++) { await Task.Delay(120, c); var f = Desk.Front(); if (f != null && f.Title != before && !Desk.Own.Contains(f.Pid)) return new(true, $"Opened {u.Host}.", true, new { f.Title }); }
-        return new(true, $"I asked your browser to open {u.Host}, but I can't confirm it loaded.", false);
+        var before = Desk.Front()?.Title;
+        try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { Process.Start(new ProcessStartInfo("cmd.exe", $"/c start \"\" \"{u.AbsoluteUri}\"") { CreateNoWindow = true, UseShellExecute = false })?.Dispose(); }
+        var focused = false;
+        for (int i = 0; i < 40; i++)
+        {
+            await Task.Delay(120, c);
+            var f = Desk.Front();
+            if (f != null && f.Title != before && !Desk.Own.Contains(f.Pid)) return new(true, $"Opened {u.Host}.", true, new { f.Title });
+            if (!focused && i >= 8 && Desk.All().FirstOrDefault(w => Browser(w.Handle)) is { } b) { focused = true; await Desk.Focus(b.Handle, c); }
+        }
+        return Desk.Front() is { } fb && Browser(fb.Handle) ? new(true, $"Opened {u.Host}.", true, new { fb.Title }) : new(true, $"I asked your browser to open {u.Host}, but I can't confirm it loaded.", false);
     }
 
     public static async Task<Outcome> Media(bool play, CancellationToken c = default)

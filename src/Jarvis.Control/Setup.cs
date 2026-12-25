@@ -25,14 +25,14 @@ sealed partial class Window_
 
     async Task Start()
     {
-        var ai = await Call("ai"); var ready = ai.Bool("ready") == true; var voice = ai.Str("voice") == "gemini";
+        var ai = await Call("ai"); var ready = ai.Bool("ready") == true;
         Put(Text("Welcome. Three short steps and I'm ready.", 19, Mist));
         Put(Head("1.  Something to think with"));
         if (ready) Put(Row("Ready", ai.Bool("on") == true ? $"I think with {ai.GetProperty("providers").EnumerateArray().First(p => p.Str("id") == ai.Str("chosen")).Str("name")}." : "I think on this PC.", Do("Change", () => Go("AI"))));
         else Put(Row("The quickest way: a free Gemini key", "Sign in with a Google account, press Create API key, copy it and paste it here. The same key gives me my natural voice. On the free tier Google may use what you say and write to improve its products.", Link("Get a free key", "https://aistudio.google.com/apikey")),
             Row("Paste the key", "Press Enter. It is encrypted for your Windows account and never leaves this PC except to reach Google.", Secret("gemini", async () => { Say?.Invoke("Checking the key."); await Use("gemini"); await Go("Start"); Say?.Invoke("The key works. Try me: press Ctrl+Alt+V and say hello."); })),
             Row("Or another way", "ChatGPT, Claude, OpenRouter, Groq, or a server of your own.", Do("Choose another AI", () => Go("AI"))), Row("Or without the internet", "Needs a strong NVIDIA graphics card and a large download.", Do("Run it on this PC", () => Go("Offline"))));
-        if (ready && !voice) Put(Row("Voice input & replies", "Replies use Edge TTS automatically. For voice commands (“Hey Jarvis”), download Offline Hearing in Offline settings, or add a free Gemini / Groq key.", Side(Do("Offline Hearing", () => Go("Offline")), Do("Voice settings", () => Go("Voice")))));
+        if (ready) Put(Row("Voice & hearing", "Replies use Edge TTS automatically, and speech recognition uses built-in Whisper CPU (or a free Groq key for faster Hinglish/Hindi).", Side(Do("Voice settings", () => Go("Voice")), Do("Offline models", () => Go("Offline")))));
         Put(Head("2.  About you")); You_(true);
         Put(Head("3.  How to call me"), Keys("Ctrl+Alt+V", "Talk to me. Press it again to stop."), Keys("Ctrl+Alt+Space", "Type to me. If another program uses that key, it is Ctrl+Alt+I."), Keys("Ctrl+Alt+H", "Open or close the cockpit."), Keys("Ctrl+Alt+X", "Close everything and stop speaking."), Keys("Ctrl+Alt+Y  or  N", "Say yes or no when I ask for permission."), Keys("Ctrl+Alt+End", "Emergency stop, until you type “resume”."));
         Put(Row("Call me by name", "The microphone then stays open on this PC, waiting for “Jarvis” / “Hey Jarvis”.", Switch("Call me by name", On("voice.wake"), Keep("voice.wake"))), Row("Start with Windows", null, Switch("Start with Windows", Startup.On, v => { Startup.Set(v == "true"); Say?.Invoke("Saved."); return Task.CompletedTask; })));
