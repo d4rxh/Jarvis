@@ -27,7 +27,23 @@ public sealed class Conversation : IVoice, IDisposable
         k = kernel; _endpoint = endpoint; _mic = mic ?? new Mic(() => k.Settings.Get("voice.microphone")); var sp = speaker ?? new Speaker(() => k.Settings.Get("voice.speakers"), () => k.Settings.Flag("mute") ? 0 : k.Settings.Number("volume.voice", .9)); _out = sp; _asr = new(k.Settings, k.Secrets); _edge = new(k.Settings); _local = new(k.Settings);
         _mic.Heard += f => { if (!_frames.IsAddingCompleted) _frames.TryAdd(f); }; new Thread(Listening) { IsBackground = true, Name = "ears", Priority = ThreadPriority.AboveNormal }.Start(); _tick = new(_ => Tick(), null, 1000, 500);
         if (sp is Speaker s) s.Levelled += v => Level(v, true);
-        k.Events.Subscribe("settings.changed", e => { if (e.Payload.Str("key") is "voice.wake") Arm(); return Task.CompletedTask; });
+        k.Events.Subscribe("settings.changed", e =>
+        {
+            var key = e.Payload.Str("key");
+            if (key is "voice.wake" or "voice.stay") Arm();
+            else if (key == "voice.gender") ApplyGender(k.Settings, k.Settings.Get("voice.gender", "male"));
+            return Task.CompletedTask;
+        });
+    }
+
+    public static void ApplyGender(Settings settings, string gender)
+    {
+        var fem = gender.Equals("female", StringComparison.OrdinalIgnoreCase);
+        settings.Set("voice.edge.en", fem ? "en-GB-SoniaNeural" : "en-GB-RyanNeural", Origin.Owner);
+        settings.Set("voice.edge.hi", fem ? "hi-IN-SwaraNeural" : "hi-IN-MadhurNeural", Origin.Owner);
+        settings.Set("voice.local.en", fem ? "21" : "26", Origin.Owner);
+        settings.Set("voice.local.hi", fem ? "31" : "33", Origin.Owner);
+        settings.Set("voice.gemini", fem ? "Aoede" : "Charon", Origin.Owner);
     }
 
     public object Status() => new { state = State, provider = Provider, liveModel = _live?.Model, liveConnectMs = _live?.ConnectMs, fallback = _why.Length > 0 ? _why : null, microphone = _mic.Running ? _mic.Name : null, echoCancellation = _mic.Echo, wakeWord = _wake, recogniser = Whisper.Installed ? _asr.Running ? "running" : "ready" : "not installed", offlineVoice = _edge.Available && k.Settings.Get("voice.provider", "edge") == "edge" ? "edge-tts" : _local.Available ? "kokoro" : "windows", latency = Latency() };
@@ -43,8 +59,24 @@ public sealed class Conversation : IVoice, IDisposable
 
     // ------------------------------------------------------------ the microphone
 
-    /// <summary>Opens the microphone only for the wake word, if the owner turned that on, or for a conversation.</summary>
-    public void Arm() { _wake = k.Settings.Flag("voice.wake"); try { if (_wake || _open && State is not (Talk.Off or Talk.Waiting)) Mic_(true); else Mic_(false); if (State is Talk.Off or Talk.Waiting) State = _wake ? Talk.Waiting : Talk.Off; } catch (Exception e) { Log.Error("wake", e); if (_wake) State = Talk.Waiting; } }
+    /// <summary>Opens the microphone only for the wake word, if the owner turned that on, or stays actively listening when Stay is enabled.</summary>
+    public void Arm()
+    {
+        _wake = k.Settings.Flag("voice.wake");
+        var stay = Stay && (_asr.CanListen || Cloud);
+        if (stay) _open = true;
+        try
+        {
+            if (_wake || _open && State is not (Talk.Off or Talk.Waiting)) Mic_(true);
+            else Mic_(false);
+            if (State is Talk.Off or Talk.Waiting)
+            {
+                if (stay && _mic.Running) Set(Talk.Listening);
+                else State = _wake ? Talk.Waiting : Talk.Off;
+            }
+        }
+        catch (Exception e) { Log.Error("wake", e); if (_wake) State = Talk.Waiting; }
+    }
 
     volatile bool _open; // the owner started a conversation. Without one, nothing ITACHI says by itself opens the microphone, however many things it says at once
     /// <summary>A USB or wireless microphone can drop out for a moment. If it should be open and isn't, it is opened again, at most every two seconds, so ITACHI never goes deaf without a word.</summary>
@@ -149,6 +181,7 @@ public sealed class Conversation : IVoice, IDisposable
     }
     /// <summary>Loads the offline voice and prepares the phrases that have to come instantly.</summary>
     async Task Rehearse() { foreach (var (t, l) in new[] { ("One moment.", "en"), ("Yes?", "en"), ("एक क्षण।", "hi") }) await foreach (var _ in _local.Speak(t, l, default)) { } }
+    bool Stay => k.Settings.Flag("voice.stay");
     bool Cloud => k.Secrets.Has("gemini") && k.Settings.Get("voice.provider") is null or "gemini";
     void Rest() { _open = _named = false; _held = null; Pause(); _turn.Cancel(); Set(Talk.Off); State = _wake ? Talk.Waiting : Talk.Off; if (!_wake) Mic_(false); k.Core("close"); }
     public void Release() { Hush(); _asr.Trim(TimeSpan.Zero); _local.Trim(TimeSpan.Zero); }
@@ -207,7 +240,7 @@ public sealed class Conversation : IVoice, IDisposable
         try
         {
             if (State == Talk.Speaking || State == Talk.Thinking || _ears?.Hearing == true) _until = DateTime.UtcNow.AddSeconds(Math.Max(5, k.Settings.Number("voice.followup", 8)));
-            Reopen(); if (State == Talk.Listening && DateTime.UtcNow > _until) Rest();
+            Reopen(); if (State == Talk.Listening && !Stay && DateTime.UtcNow > _until) Rest();
             if (_live is { Open: true } l && State is Talk.Off or Talk.Waiting && DateTime.UtcNow > _until.AddSeconds(50)) { _live?.Close(); _live = null; } // a forgotten session would spend the free allowance
             if (State is Talk.Off or Talk.Waiting) { var idle = TimeSpan.FromMinutes(k.Settings.Number("voice.release", 6)); _asr.Trim(idle); _local.Trim(idle); }
             if (_live is { Leaving: true } g && State is Talk.Listening && _ears?.Hearing != true) { g.Close(); _ = Task.Run(Live); }
@@ -309,7 +342,7 @@ public sealed class Conversation : IVoice, IDisposable
             if (!interrupted) _muteMicUntil = DateTime.UtcNow.AddMilliseconds(1000);
             _mouth.Release();
             if (State == Talk.Speaking && _busy) Set(Talk.Thinking);
-            else if (State == Talk.Speaking) Set(_open && _mic.Running && DateTime.UtcNow < _until.AddSeconds(30) ? Talk.Listening : Talk.Off);
+            else if (State == Talk.Speaking) Set(_open && _mic.Running && (Stay || DateTime.UtcNow < _until.AddSeconds(30)) ? Talk.Listening : Talk.Off);
             if (State == Talk.Off && _wake) State = Talk.Waiting;
             if (!_mic.Running && !_wake) State = Talk.Off;
         }

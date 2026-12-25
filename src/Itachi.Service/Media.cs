@@ -70,4 +70,88 @@ public static class Media
         before.Refresh(); var real = await Length(dst, c); var good = Math.Abs(real - kept) < Math.Max(1, kept * .02) && stamp == (before.Length, before.LastWriteTimeUtc);
         return new(true, $"Removed {(len - kept < 90 ? $"{len - kept:0} seconds" : Phrase.Length((len - kept) / 60))} of silence. The original is untouched; the copy is {Path.GetFileName(dst)}.", good, new { from = len, to = real, expected = kept, cuts = keep.Count, file = dst });
     }
+
+    public static async Task<Outcome> MakeCollage(Kernel k, string query, string[]? sources, CancellationToken c = default)
+    {
+        var ff = Itachi.Voice.EdgeVoice.FfmpegPath;
+        if (ff == null) return new(false, "FFmpeg is required to create collages.");
+        var urls = new List<string>();
+        var locals = new List<string>();
+        if (sources != null)
+        {
+            foreach (var s in sources)
+            {
+                if (File.Exists(s)) locals.Add(s);
+                else if (Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme is "http" or "https") urls.Add(s);
+            }
+        }
+        if (locals.Count + urls.Count < 4)
+        {
+            try
+            {
+                var pin = await Web.Text($"https://www.pinterest.com/search/pins/?q={Uri.EscapeDataString(query)}", 2_000_000, c);
+                foreach (Match m in Regex.Matches(pin, @"https://i\.pinimg\.com/(?:736x|564x|originals)/[^""\\ ]+\.(?:jpg|jpeg|png|webp)", RegexOptions.IgnoreCase))
+                    if (!urls.Contains(m.Value)) { urls.Add(m.Value); if (urls.Count >= 10) break; }
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException) { }
+        }
+        if (locals.Count + urls.Count < 4)
+        {
+            try
+            {
+                var ov = Json.Read<System.Text.Json.JsonElement>(await Web.Text($"https://api.openverse.org/v1/images/?q={Uri.EscapeDataString(query)}&page_size=12", 2_000_000, c));
+                if (ov.TryGetProperty("results", out var res))
+                    foreach (var r in res.EnumerateArray())
+                        if (r.Str("url") is { Length: > 0 } u && !urls.Contains(u)) { urls.Add(u); if (urls.Count >= 12) break; }
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or InvalidDataException or System.Text.Json.JsonException) { }
+        }
+        var tmp = Path.Combine(Path.GetTempPath(), "jarvis-collage-" + Guid.NewGuid().ToString("n"));
+        Directory.CreateDirectory(tmp);
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+            foreach (var u in urls)
+            {
+                if (locals.Count >= 4) break;
+                try
+                {
+                    var bytes = await http.GetByteArrayAsync(u, c);
+                    if (bytes.Length < 4096) continue;
+                    var f = Path.Combine(tmp, $"img_{locals.Count}.jpg");
+                    await File.WriteAllBytesAsync(f, bytes, c);
+                    locals.Add(f);
+                }
+                catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { }
+            }
+            if (locals.Count < 2) return new(false, $"I couldn't gather enough images for “{query}” to build a collage.");
+            var count = locals.Count >= 4 ? 4 : 2;
+            var use = locals.Take(count).ToList();
+            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "JARVIS Collages");
+            Directory.CreateDirectory(dir);
+            var outFile = Path.Combine(dir, $"Collage {DateTime.Now:yyyy-MM-dd HHmmss}.png");
+            var args = new List<string> { "-hide_banner", "-nostdin", "-y" };
+            foreach (var f in use) { args.Add("-i"); args.Add(f); }
+            var filter = count == 4
+                ? "[0:v]scale=760:760:force_original_aspect_ratio=increase,crop=760:760,pad=784:784:12:12:white[v0];[1:v]scale=760:760:force_original_aspect_ratio=increase,crop=760:760,pad=784:784:12:12:white[v1];[2:v]scale=760:760:force_original_aspect_ratio=increase,crop=760:760,pad=784:784:12:12:white[v2];[3:v]scale=760:760:force_original_aspect_ratio=increase,crop=760:760,pad=784:784:12:12:white[v3];[v0][v1][v2][v3]xstack=inputs=4:layout=0_0|w0_0|0_h0|w0_h0,pad=iw+24:ih+24:12:12:white[out]"
+                : "[0:v]scale=760:900:force_original_aspect_ratio=increase,crop=760:900,pad=784:924:12:12:white[v0];[1:v]scale=760:900:force_original_aspect_ratio=increase,crop=760:900,pad=784:924:12:12:white[v1];[v0][v1]hstack=inputs=2,pad=iw+24:ih+24:12:12:white[out]";
+            args.Add("-filter_complex"); args.Add(filter);
+            args.Add("-map"); args.Add("[out]");
+            args.Add("-frames:v"); args.Add("1");
+            args.Add(outFile);
+            var (code, err, _) = await Run(ff, args, c);
+            if (code != 0 || !File.Exists(outFile))
+            {
+                Log.Info("collage ffmpeg failed: " + err);
+                return new(false, "FFmpeg couldn't assemble that collage.");
+            }
+            await k.Hands.OpenFile(outFile, c);
+            return new(true, $"Created {Path.GetFileName(outFile)} with {count} images and opened it.", true, new { file = outFile, count });
+        }
+        finally
+        {
+            try { Directory.Delete(tmp, true); } catch (IOException) { }
+        }
+    }
 }

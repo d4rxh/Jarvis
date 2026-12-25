@@ -116,7 +116,7 @@ public sealed partial class Cortex(IEnumerable<IMind> minds, Settings settings, 
     [System.Text.RegularExpressions.GeneratedRegex(@"<\|?/?tool_(call|response)\|?>.*?(<\|?/?tool_(call|response)\|?>|$)|\bcall:\w+\{[^}]*\}", System.Text.RegularExpressions.RegexOptions.Singleline)] private static partial System.Text.RegularExpressions.Regex Leak();
     static string Cut(string s, int n) => s.Length <= n ? s : s[..n] + " …(shortened)";
 
-    public async Task<Thought> Think(string system, IEnumerable<(string Role, string Text)> talk, IReadOnlyList<Tool> tools, bool deep, bool privateOnly, Action<string>? step, CancellationToken c, int maxSteps = 10, Func<string, bool>? taints = null, bool must = false)
+    public async Task<Thought> Think(string system, IEnumerable<(string Role, string Text)> talk, IReadOnlyList<Tool> tools, bool deep, bool privateOnly, Action<string>? step, CancellationToken c, int maxSteps = 18, Func<string, bool>? taints = null, bool must = false)
     {
         var w = Stopwatch.StartNew(); Exception? last = null;
         foreach (var m in Order(privateOnly))

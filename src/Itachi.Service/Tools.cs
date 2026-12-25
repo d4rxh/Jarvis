@@ -16,12 +16,12 @@ public static class Tools
     public static bool Outside(string tool) => Strangers.Contains(tool);
     public static string Doing(string tool) => tool switch
     {
-        "web_read" => "Reading a page", "web_search" => "Searching the web", "news_search" => "Checking the news", "look_up" => "Looking it up", "github_search" => "Searching GitHub", "app_open" => "Opening an app", "page_open" => "Opening a page", "press" => "Pressing it", "press_keys" => "Pressing keys", "type_text" => "Typing", "file_write" => "Writing a file", "screen_look" => "Looking at the screen", "scroll" => "Scrolling", "plan_read" => "Checking your plan", "task_add" or "task_set" => "Updating your tasks",
+        "web_read" => "Reading a page", "web_search" => "Searching the web", "news_search" => "Checking the news", "look_up" => "Looking it up", "github_search" => "Searching GitHub", "app_open" => "Opening an app", "page_open" => "Opening a page", "press" => "Pressing it", "click_at" => "Clicking", "press_keys" => "Pressing keys", "type_text" => "Typing", "file_write" => "Writing a file", "make_collage" => "Making a collage", "wait_seconds" => "Waiting", "screen_look" => "Looking at the screen", "scroll" => "Scrolling", "plan_read" => "Checking your plan", "task_add" or "task_set" => "Updating your tasks",
         "memory_search" => "Remembering", "memory_save" => "Saving that", "mail_search" or "mail_read" => "Reading your mail", "mail_draft" => "Writing a draft", "calendar_read" => "Checking your calendar", "chat_search" or "chat_read" => "Looking through earlier conversations", "show" => "Putting it on screen", "videos_latest" => "Checking the channel", "media" => "Using the player", "volume" => "Changing the volume", "window" => "Arranging windows", "file_find" => "Looking for the file", "file_open" => "Opening a file", "remind" => "Setting a reminder", "weather" => "Checking the weather", "video_plan" => "Planning the video", _ => "Working on it",
     };
 
     /// <summary>Tools that do something to a window, so they are judged by what the owner said.</summary>
-    public static bool Acts(string tool) => tool is "press" or "press_keys" or "type_text" or "window";
+    public static bool Acts(string tool) => tool is "press" or "click_at" or "press_keys" or "type_text" or "window";
 
     /// <summary>What another assistant on this PC may use, once the owner turned that on. No input, no pages, no mail.</summary>
     static readonly HashSet<string> ForAgents = ["plan_read", "task_add", "task_set", "memory_search", "memory_save", "chat_search", "chat_read", "calendar_read"];
@@ -156,6 +156,24 @@ public static class Tools
                     if (open) await k.Hands.OpenFile(p, t);
                     return new(true, $"Saved {p}.", File.Exists(p));
                 }, c, named: !run.Foreign);
+            }),
+            new("click_at", "Click exact pixel coordinates (x, y) in an open app when buttons/images have no text label.", Obj(new { app = S("the app, if they named one"), x = new { type = "integer" }, y = new { type = "integer" } }, "x", "y"), (e, c) =>
+            {
+                var f = Where(e); if (f == null && e.Str("app") is { Length: > 0 }) return Task.FromResult(Absent(e)); if (Down(f) is { } no) return Task.FromResult(no); var app = f == null ? "" : Desk.Name(f);
+                int x = (int)(e.Num("x") ?? throw new ArgumentException("x is required")), y = (int)(e.Num("y") ?? throw new ArgumentException("y is required"));
+                return Act("input.act", new { app, x, y }, $"Click ({x},{y}) in {app}", t => k.Hands.PressXY(f?.Handle ?? 0, x, y, t), c, named: !run.Foreign && run.Presses < 25);
+            }),
+            new("wait_seconds", "Wait briefly (1 to 10 seconds) so a web page or app finishes loading before calling screen_look.", Obj(new { seconds = new { type = "number" } }, "seconds"), async (e, c) =>
+            {
+                var sec = Math.Clamp(e.Num("seconds") ?? 2, 0.5, 10);
+                await Task.Delay(TimeSpan.FromSeconds(sec), c);
+                return $"Waited {sec:0.0} seconds.";
+            }),
+            new("make_collage", "Create a real visual image collage (2x2 or 2x1 PNG) from Pinterest/web images or given URLs/files, save to Pictures, and open it.", Obj(new { query = S("theme or search query e.g. 'aesthetic anime collage'"), images = new { type = "array", items = new { type = "string" }, description = "optional image URLs or file paths" } }, "query"), (e, c) =>
+            {
+                var q = Need(e, "query");
+                string[]? imgs = e.TryGetProperty("images", out var arr) && arr.ValueKind == JsonValueKind.Array ? arr.EnumerateArray().Select(x => x.ToString()).Where(x => x.Length > 0).ToArray() : null;
+                return Act("files.write", new { collage = q }, $"Make collage: {q}", t => Media.MakeCollage(k, q, imgs, t), c, named: !run.Foreign);
             }),
             new("videos_latest", "The newest uploads of one YouTube channel, with links. Use page_open on a link to play it.", Obj(new { channel = S("its name or @handle") }, "channel"), async (e, c) => { var v = await Tube.Newest(k, Need(e, "channel"), c); return v.Count == 0 ? "I can't tell which channel that is. Ask for its @name." : Wrap("YouTube", string.Join("\n", v.Take(8).Select(x => $"{x.Title} | {x.Channel} | {x.At.LocalDateTime:d MMM yyyy}{(x.Short ? " | Short" : "")} | {x.Url}"))); }),
             new("media", "Control playback or jump to any timestamp on YouTube/media (play, pause, next, previous, seek_to like '15:00', or relative seek_seconds).", Obj(new { @do = new { type = "string", @enum = new[] { "play", "pause", "next", "previous", "seek" } }, seek_to = S("target timestamp e.g. '15:00' or '15 min'"), seek_seconds = new { type = "integer", description = "relative seconds forward (+) or back (-)" } }), (e, c) =>

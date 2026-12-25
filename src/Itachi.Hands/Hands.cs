@@ -135,6 +135,22 @@ public sealed partial class HandsService(IPointer? pointer = null)
         finally { One.Release(); }
     }
 
+    /// <summary>Clicks an exact pixel coordinate inside a visible window (used when web canvas/controls lack UIA elements).</summary>
+    public async Task<Outcome> PressXY(nint window, int x, int y, CancellationToken c = default)
+    {
+        await One.WaitAsync(c);
+        try
+        {
+            var h = window != 0 ? window : Win.GetForegroundWindow(); Guard(h);
+            if (!await Desk.Focus(h, c)) return new(false, "I couldn't bring that window to the front.");
+            var t = new Target($"{x},{y}", "point", x - 4, y - 4, 8, 8, 1, "xy") { Window = h };
+            if (!await Click(t, c)) return new(false, "Another window is covering that spot.");
+            _sight = null;
+            return new(true, $"Clicked at ({x}, {y}).", true);
+        }
+        finally { One.Release(); }
+    }
+
     /// <summary>Points without touching: the answer to "where is…?".</summary>
     public async Task<Outcome> Show(string label, string? caption = null, string kind = "ring", nint window = 0, CancellationToken c = default)
     {

@@ -239,6 +239,7 @@ public sealed class EdgeVoice(Settings settings) : ITalk
     static string? EdgeExe => FindBundledOrPath("edge-tts.exe") ?? FindBundledOrPath("edge-tts");
     static string? PythonExe => FindBundledOrPath("python.exe") ?? FindBundledOrPath("py.exe") ?? FindBundledOrPath("python");
     static string? FfmpegExe => FindBundledOrPath("ffmpeg.exe") ?? FindBundledOrPath("ffmpeg");
+    public static string? FfmpegPath => FfmpegExe;
     public bool Available => FfmpegExe != null && (EdgeExe != null || PythonExe != null);
 
     string VoiceFor(string lang) => lang == "hi"

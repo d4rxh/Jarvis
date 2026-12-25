@@ -197,7 +197,7 @@ public sealed partial class App
             case "mood":
             {
                 _levelDemo = _preview = false; _speakTill = 0; var st = d.Str("mood")?.ToLowerInvariant() switch { "listening" => State.Listening, "thinking" => State.Thinking, "speaking" => State.Speaking, _ => State.Ambient }; _eye.Set(st);
-                if (st == State.Ambient) { if (_cap.To > 0) _capTill = (float)_now + 2.5f; } else { _capTill = 0; if (st == State.Listening) { _heard = _said = _step = ""; _cap.To = 0; } } Home(); break;
+                if (st == State.Ambient) { if (_cap.To > 0) _capTill = (float)_now + 2.5f; } else { _capTill = st == State.Listening && _said.Length > 0 ? (float)_now + 5f : 0; if (st == State.Listening && _said.Length == 0) { _heard = _step = ""; _cap.To = 0; } } Home(); break;
             }
             case "level": _levelTo = Mo.Sat((float)(d.Num("v") ?? 0) * 1.4f); break;
             case "mic": _mic = d.Bool("open") == true; break;

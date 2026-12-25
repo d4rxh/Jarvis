@@ -53,17 +53,17 @@ jobs:
           name: JARVIS-Setup-win-x64
           path: dist/release/JARVIS-Setup-*.exe
           if-no-files-found: error
-      - name: Publish GitHub Release v0.9.3
+      - name: Publish GitHub Release v0.9.4
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $exe = (Get-ChildItem dist\release\JARVIS-Setup-*.exe | Select-Object -First 1).FullName
-          $tag = "v0.9.3"
+          $tag = "v0.9.4"
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $exe --clobber
           } else {
-            gh release create $tag $exe --title "JARVIS $tag" --notes "v0.9.3: Added live web_search tool, full Autonomous desktop/VS Code/browser permissions + clipboard multi-line code typing + press_keys + file_write, YouTube/browser timeline seek ('15min timeline pe jao'), and instant mid-speech 'Jarvis' wake-word interrupt/barge-in."
+            gh release create $tag $exe --title "JARVIS $tag" --notes "v0.9.4: Stay awake & visible in front until 'Sleep Jarvis', built-in Female voice persona + voice switcher ('female voice lagao'), enhanced Chrome UIA+OCR control, click_at/wait_seconds tools, and real make_collage (Pinterest/image grid via FFmpeg)."
           }

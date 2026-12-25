@@ -23,6 +23,7 @@ public sealed partial class Assistant
         ["youtube"] = "https://www.youtube.com", ["youtube studio"] = "https://studio.youtube.com", ["yt studio"] = "https://studio.youtube.com", ["gmail"] = "https://mail.google.com", ["mail"] = "https://mail.google.com", ["google"] = "https://www.google.com", ["google drive"] = "https://drive.google.com", ["drive"] = "https://drive.google.com",
         ["google calendar"] = "https://calendar.google.com", ["google docs"] = "https://docs.google.com", ["google sheets"] = "https://sheets.google.com", ["google maps"] = "https://maps.google.com", ["maps"] = "https://maps.google.com", ["github"] = "https://github.com", ["chatgpt"] = "https://chatgpt.com", ["claude"] = "https://claude.ai", ["gemini"] = "https://gemini.google.com",
         ["whatsapp"] = "https://web.whatsapp.com", ["whatsapp web"] = "https://web.whatsapp.com", ["instagram"] = "https://www.instagram.com", ["twitter"] = "https://x.com", ["x"] = "https://x.com", ["facebook"] = "https://www.facebook.com", ["linkedin"] = "https://www.linkedin.com", ["reddit"] = "https://www.reddit.com", ["netflix"] = "https://www.netflix.com", ["spotify"] = "https://open.spotify.com",
+        ["pinterest"] = "https://www.pinterest.com", ["canva"] = "https://www.canva.com", ["figma"] = "https://www.figma.com", ["notion"] = "https://www.notion.so", ["perplexity"] = "https://www.perplexity.ai",
         ["amazon"] = "https://www.amazon.in", ["flipkart"] = "https://www.flipkart.com", ["यूट्यूब"] = "https://www.youtube.com", ["जीमेल"] = "https://mail.google.com",
     };
 
@@ -54,6 +55,15 @@ public sealed partial class Assistant
                 return Say("Nothing was left unfinished.", "Kuch bhi adhura nahi hai.", "कुछ भी अधूरा नहीं है।");
             case "scroll": return await Scroll(i, text, g, c);
             case "sharingan": return Eye(i, g);
+            case "voice.gender":
+            {
+                var raw = (i["gender"] ?? "male").ToLowerInvariant();
+                var fem = raw is "female" or "girl" or "woman" or "lady" or "ladki";
+                var gender = fem ? "female" : "male";
+                k.Settings.Set("voice.gender", gender, Origin.Owner);
+                Voice.Conversation.ApplyGender(k.Settings, gender);
+                return Say(fem ? "Switched to female voice." : "Switched to male voice.", fem ? "Female voice lagaa di hai." : "Male voice lagaa di hai.", fem ? "फीमेल आवाज़ चालू कर दी है।" : "मेल आवाज़ चालू कर दी है।");
+            }
             case "rest": k.Voice?.Hush(); return new(L(g, "Okay.", "Theek hai.", "ठीक है।"), null, g, "rest");
             case "look": return await Look(g, c);
             case "pick":

@@ -88,4 +88,9 @@ public class CommandTests
         Assert.Equal("media.skip", i?.Name);
         Assert.Equal(wantTo, i!["to"]);
     }
+
+    [Theory]
+    [InlineData("sleep jarvis", "rest")] [InlineData("jarvis sleep", "rest")] [InlineData("side ho jao", "rest")] [InlineData("so jao", "rest")]
+    [InlineData("female voice lagao", "voice.gender")] [InlineData("switch to female voice", "voice.gender")] [InlineData("male voice use karo", "voice.gender")]
+    public void Stay_sleep_and_voice_gender_commands_are_recognized(string said, string want) => Assert.Equal(want, Router.Read(said)?.Name);
 }

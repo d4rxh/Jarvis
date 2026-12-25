@@ -31,6 +31,8 @@ public sealed class Host : IDisposable
     {
         k = kernel; k.Local.Suspend(null);
         if (k.Settings.Get("autonomy") == null) k.Settings.Set("autonomy", "autonomous", Origin.Owner);
+        if (k.Settings.Get("voice.wake") == null) k.Settings.Set("voice.wake", "true", Origin.Owner);
+        if (k.Settings.Get("voice.stay") == null) k.Settings.Set("voice.stay", "true", Origin.Owner);
         k.On("hello", Hello); k.On("awake", _ => { Greet(); return Done; });
         k.On("ask", async a => await k.Assistant.Ask(a.Str("text") ?? throw new ArgumentException("Say what you need."), a.Str("via") ?? "typed", a.Bool("speak") != false));
         k.On("listen", async _ => { if (k.Voice == null) { k.Show(new("notice", [new Notice("Voice isn't running. Type with Ctrl+Alt+Space, or Ctrl+Alt+I if that one is taken.", "quiet")], null, 5)); return null; } await k.Voice.Listen(); return null; });
@@ -66,7 +68,7 @@ public sealed class Host : IDisposable
             var f = Path.GetFullPath(a.Str("folder") ?? throw new ArgumentException("Choose a folder.")); if (!Directory.Exists(f)) throw new ArgumentException("That folder doesn't exist."); if (Json.Element(k.Parts.Report()).Bool("busy") == true) throw new InvalidOperationException("Wait for the download to finish first.");
             k.Local.Reload(); k.Voice?.Release(); k.Settings.Set("models.folder", f, Origin.Owner); Paths.Models = f; return Task.FromResult<object?>(k.Parts.Report());
         });
-        k.Parts.Finished += id => { if (id.StartsWith("mind.")) { k.Settings.Set("mind.size", id[5..], Origin.Owner); k.Local.Reload(); } k.Show(new("notice", [new Notice(Parts.Standard.First(p => p.Id == id).Name + " is ready.")], null, 8)); };
+        k.Parts.Finished += id => { if (id.StartsWith("mind.")) { k.Settings.Set("mind.size", id[5..], Origin.Owner); k.Local.Reload(); } if (id == "hearing" && k.Voice is Voice.Conversation cv) cv.Arm(); k.Show(new("notice", [new Notice(Parts.Standard.First(p => p.Id == id).Name + " is ready.")], null, 8)); };
         k.On("audio", async _ => await Itachi.Voice.Devices.List());
         k.Connectors ??= new(k);
         k.On("connectors", _ => Task.FromResult<object?>(k.Connectors.Report())); k.On("connectors.sync", async _ => { await k.Connectors.SyncAll(true, _stop.Token); return k.Connectors.Report(); });
@@ -91,7 +93,7 @@ public sealed class Host : IDisposable
 
     Task<object?> Hello(JsonElement a)
     {
-        if (a.Str("role") == "shell") { Desk.Own.Add((uint)a.Num("pid")!); _hidden = false; }
+        if (a.Str("role") == "shell") { Desk.Own.Add((uint)a.Num("pid")!); _hidden = false; if (k.Voice is Voice.Conversation cv && cv.State == Voice.Talk.Listening) _ = Task.Delay(200).ContinueWith(_ => { k.Mood("listening"); k.Pipe.Broadcast("mic", new { open = true }); }); }
         if (a.Str("role") == "shell") Setup(); var animate = k.Settings.Get("startup.sequence", "full"); var quiet = k.Attention.Mode(k.Presence).Mode is not (Quiet.None or Quiet.Break);
         var wake = a.Bool("first") == true && animate != "off" && !quiet && !_greeted; if (a.Bool("first") == true && !wake && a.Str("role") == "shell") _ = Task.Delay(900).ContinueWith(_ => Greet());
         return Task.FromResult<object?>(new { still = k.Settings.Flag("motion.reduced"), eye = k.Settings.Get("eye", "sharingan"), volume = new { @interface = k.Settings.Number("volume.interface", .7), startup = k.Settings.Number("volume.startup", .8) }, mute = k.Settings.Flag("mute"), wake, sharingan = k.Assistant.Mangekyo });

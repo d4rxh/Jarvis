@@ -38,7 +38,7 @@ public sealed partial class HandsService
         // A browser builds this tree only once somebody asks for it, so the first answer can be empty.
         // Apps built on a browser, such as WhatsApp, do the same.
         var web = Browser(h); for (int i = 0; i < (down ? 8 : web ? 4 : 3) && !deaf && w.ElapsedMilliseconds < 2 * Patience && (web ? l.Count(t => t.Kind == "link") < 3 : l.Count < 8 && Hosted(h)); i++) { await Task.Delay(350, c); l = await Within(() => Things(h), Patience, c) ?? l; }
-        if (l.Count < 4) try { l.AddRange((await Lines(h)).Where(x => !l.Any(t => t.Name.Contains(x.Name, StringComparison.OrdinalIgnoreCase)))); } catch (InvalidOperationException) { }
+        if (l.Count(t => !t.Frame) < 6) try { l.AddRange((await Lines(h)).Where(x => !l.Any(t => t.Name.Contains(x.Name, StringComparison.OrdinalIgnoreCase)))); } catch (InvalidOperationException) { }
         if (show) pointer?.Clear();
         var texts = show && !deaf ? await Within(() => Words(h, l), Patience, c) ?? [] : []; var (all, side) = Order(h, l, texts);
         return _sight = new(h, Win.Title(h), l, DateTime.UtcNow, w.ElapsedMilliseconds) { Texts = texts, All = all, Side = side };
